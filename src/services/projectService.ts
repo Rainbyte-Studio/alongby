@@ -674,14 +674,9 @@ export const projectService = {
         { version: project.version, snapshotId: snapshotRef.id }
       );
 
-      // 5. Auto-trigger matching engine so candidates are immediately surfaced
-      try {
-        const { matchingService } = await import('./matchingService');
-        await matchingService.runMatchingForProject(projectId, actorId);
-        updatedProject.status = 'matching';
-      } catch (matchErr) {
-        console.warn('Initial matching run deferred:', matchErr);
-      }
+      // 5. Matching is run by an administrator from the admin matching workspace.
+      //    Clients cannot read professional availability or write match candidates,
+      //    so no client-side matching is attempted here.
 
       return updatedProject;
     })();

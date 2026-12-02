@@ -1,13 +1,12 @@
+import { DEMO_PASSWORD, AUTH_EMULATOR_URL, FIRESTORE_EMULATOR } from './emulatorGuard';
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
-  signInWithEmailAndPassword,
-} from 'firebase/auth';
+  signInWithEmailAndPassword, connectAuthEmulator } from 'firebase/auth';
 import {
   getFirestore,
   doc,
-  getDoc,
-} from 'firebase/firestore';
+  getDoc, connectFirestoreEmulator } from 'firebase/firestore';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -21,28 +20,30 @@ if (!fs.existsSync(configPath)) {
 const firebaseConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+connectAuthEmulator(auth, AUTH_EMULATOR_URL, { disableWarnings: true });
 const db = getFirestore(app, firebaseConfig.firestoreDatabaseId || '(default)');
+connectFirestoreEmulator(db, FIRESTORE_EMULATOR.host, FIRESTORE_EMULATOR.port);
 
 const CREDENTIALS = {
   admin: {
     email: 'demo.admin@alongby.example',
-    pass: 'alongby123',
+    pass: DEMO_PASSWORD,
   },
   clientA: {
     email: 'demo.client@alongby.example',
-    pass: 'alongby123',
+    pass: DEMO_PASSWORD,
   },
   clientB: {
     email: 'demo.client2@alongby.example',
-    pass: 'alongby123',
+    pass: DEMO_PASSWORD,
   },
   selectedPro: {
     email: 'demo.professional@alongby.example',
-    pass: 'alongby123',
+    pass: DEMO_PASSWORD,
   },
   unrelatedPro: {
     email: 'demo.professional2@alongby.example',
-    pass: 'alongby123',
+    pass: DEMO_PASSWORD,
   },
 };
 

@@ -1,3 +1,4 @@
+import { DEMO_PASSWORD, AUTH_EMULATOR_URL, FIRESTORE_EMULATOR } from './emulatorGuard';
 /**
  * ALONGBY — COMPLETE PHASE 1–5 END-TO-END VERIFICATION SUITE
  * 
@@ -35,11 +36,11 @@ import { profileService } from '../src/services/profileService';
 import { availabilityService } from '../src/services/availabilityService';
 
 const CREDENTIALS = {
-  client: { email: 'demo.client@alongby.example', pass: 'alongby123' },
-  professional: { email: 'demo.professional@alongby.example', pass: 'alongby123' },
-  professional2: { email: 'demo.professional2@alongby.example', pass: 'alongby123' },
-  professional3: { email: 'demo.professional3@alongby.example', pass: 'alongby123' },
-  admin: { email: 'demo.admin@alongby.example', pass: 'alongby123' },
+  client: { email: 'demo.client@alongby.example', pass: DEMO_PASSWORD },
+  professional: { email: 'demo.professional@alongby.example', pass: DEMO_PASSWORD },
+  professional2: { email: 'demo.professional2@alongby.example', pass: DEMO_PASSWORD },
+  professional3: { email: 'demo.professional3@alongby.example', pass: DEMO_PASSWORD },
+  admin: { email: 'demo.admin@alongby.example', pass: DEMO_PASSWORD },
 };
 
 function assert(condition: boolean, message: string) {

@@ -1,9 +1,10 @@
+import { DEMO_PASSWORD, AUTH_EMULATOR_URL, FIRESTORE_EMULATOR } from './emulatorGuard';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { auth, db } from '../src/services/firebase';
 
 const CREDENTIALS = {
-  professional: { email: 'demo.professional@alongby.example', pass: 'alongby123' },
+  professional: { email: 'demo.professional@alongby.example', pass: DEMO_PASSWORD },
 };
 
 async function testQuery() {

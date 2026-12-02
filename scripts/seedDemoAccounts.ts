@@ -1,17 +1,16 @@
+import { DEMO_PASSWORD, AUTH_EMULATOR_URL, FIRESTORE_EMULATOR, grantEmulatorAdminClaim } from './emulatorGuard';
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  updateProfile,
-} from 'firebase/auth';
+  updateProfile, connectAuthEmulator } from 'firebase/auth';
 import {
   getFirestore,
   doc,
   setDoc,
   getDoc,
-  serverTimestamp,
-} from 'firebase/firestore';
+  serverTimestamp, connectFirestoreEmulator } from 'firebase/firestore';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -25,9 +24,11 @@ if (!fs.existsSync(configPath)) {
 const firebaseConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+connectAuthEmulator(auth, AUTH_EMULATOR_URL, { disableWarnings: true });
 const db = getFirestore(app, firebaseConfig.firestoreDatabaseId || '(default)');
+connectFirestoreEmulator(db, FIRESTORE_EMULATOR.host, FIRESTORE_EMULATOR.port);
 
-export const DEMO_PASSWORD = 'alongby123';
+export { DEMO_PASSWORD };
 
 export const DEMO_USERS = {
   admin: {
@@ -246,8 +247,10 @@ export async function seedDemoAccounts() {
 
   // 2. Sign in as Admin to execute authorized Firestore seeding
   console.log('\n2. Authenticating as Admin for authorized Firestore writes...');
-  await signInWithEmailAndPassword(auth, DEMO_USERS.admin.email, DEMO_USERS.admin.password);
-  console.log(`[Auth] Authenticated as Admin (${adminUser.uid})`);
+  await grantEmulatorAdminClaim(firebaseConfig.projectId, adminUser.uid);
+  const adminCred = await signInWithEmailAndPassword(auth, DEMO_USERS.admin.email, DEMO_USERS.admin.password);
+  await adminCred.user.getIdToken(true);
+  console.log(`[Auth] Authenticated as Admin with emulator admin claim (${adminUser.uid})`);
 
   // Write Admin user document
   await setDoc(doc(db, 'users', adminUser.uid), {
