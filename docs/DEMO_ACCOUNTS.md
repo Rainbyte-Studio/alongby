@@ -1,76 +1,75 @@
-# Alongby — Development Demo Accounts & Provisioning Strategy
+# Alongby — Demo Accounts (Emulator Only)
 
-This document outlines the evaluation accounts, provisioning pipeline, and role authorization architecture for **Alongby**.
+Demo accounts exist **only in the local Firebase emulators**. They must never be
+created in, or used against, the live `alongby` Firebase project.
 
----
-
-## 1. Demo User Matrix
-
-The application provides three dedicated demo accounts designed exclusively for development and testing:
-
-| Role | Email | Development Password | Initial State | Primary Destination |
-| :--- | :--- | :--- | :--- | :--- |
-| **Client** | `demo.client@alongby.example` | `alongby123` | Onboarded, Active Profile (`Apex Studio & Co`) | `/client` |
-| **Professional** | `demo.professional@alongby.example` | `alongby123` | Onboarded, Verified Profile, Available Capacity | `/professional` |
-| **Admin** | `demo.admin@alongby.example` | `alongby123` | Onboarded, Securely Authorized Admin | `/admin` |
+> History: until December 2026 the demo accounts lived in the live project with a
+> published password, and the security rules granted admin rights to
+> `demo.admin@alongby.example`. Those accounts were disabled on 2026-12-02 and the
+> email exception was removed from `firestore.rules`.
 
 ---
 
-## 2. Security Architecture & Role Isolation
+## 1. Demo user matrix
 
-1. **Zero Self-Promotion**: The frontend application and unprivileged users cannot assign or elevate their own role to `admin`. The Firestore Security Rules strictly reject any user creation or modification attempting `role == 'admin'` from unprivileged callers.
-2. **Authorized Admin Check**: Administrative operations are governed by `isAdmin()` in `firestore.rules`:
-   ```javascript
-   function isAdmin() {
-     return isAuthenticated() && (
-       (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
-       request.auth.token.admin == true ||
-       request.auth.token.email == 'demo.admin@alongby.example'
-     );
-   }
-   ```
-3. **Role Guards**:
-   - `RoleGuard` prevents cross-role route leakage (e.g. Clients attempting to view `/admin` or `/professional` are safely intercepted and redirected to their respective dashboard).
-   - `ProtectedRoute` ensures users with pending onboarding complete profile requirements before entering the main app.
+| Role | Email | Initial state |
+| :--- | :--- | :--- |
+| Client | `demo.client@alongby.example` | Onboarded, client profile `Apex Studio & Co` |
+| Client 2 | `demo.client2@alongby.example` | Onboarded |
+| Professional | `demo.professional@alongby.example` | Verified profile, available |
+| Professional 2 | `demo.professional2@alongby.example` | Verified profile |
+| Professional 3 | `demo.professional3@alongby.example` | Verified profile |
+| Admin | `demo.admin@alongby.example` | `admin` custom claim (emulator) |
+
+Password: the value of `DEMO_PASSWORD` (scripts) / `VITE_DEMO_PASSWORD` (dev UI).
+It defaults to `emulator-only-demo` and is meaningless outside the emulators.
 
 ---
 
-## 3. Provisioning & Seeding Strategy
+## 2. Running locally against the emulators
 
-A reusable server/CLI script is provided to safely initialize or refresh demo users without manual Firebase console interaction:
+Requirements: Node 22, Java 21 (for the Firestore emulator).
 
 ```bash
-# Provision or update all 3 demo users and their corresponding Firestore records:
-npm run seed:demo
+# 1. Start the emulators (auth, firestore, storage) for a throwaway demo project
+npm run emulators
 
-# Validate authentication and Firestore document consistency:
-npm run verify:demo
+# 2. In another terminal, seed the demo accounts into the running emulators
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npm run seed:demo
+
+# 3. Point the dev server at the emulators
+echo "VITE_USE_FIREBASE_EMULATORS=true" >> .env.local
+echo "VITE_DEMO_PASSWORD=emulator-only-demo" >> .env.local
+npm run dev
 ```
 
-### Seeding Implementation Details (`scripts/seedDemoAccounts.ts`)
+Every script in `scripts/` imports `scripts/emulatorGuard.ts` first. The guard
+exits immediately unless `FIREBASE_AUTH_EMULATOR_HOST` and
+`FIRESTORE_EMULATOR_HOST` are set, so the scripts cannot touch production.
 
-- **Firebase Authentication**: Checks if each user exists; if missing, registers them via Firebase Auth with the designated development password.
-- **Admin Elevation**: Signs in as the admin account to ensure `isAdmin()` rules apply.
-- **Client Document**: Populates `users/{clientUid}` (`role: 'client'`, `onboardingStatus: 'completed'`) and `clientProfiles/{clientUid}` (`companyName: 'Apex Studio & Co'`).
-- **Professional Document**: Populates `users/{profUid}` (`role: 'professional'`, `onboardingStatus: 'completed'`), `professionalProfiles/{profUid}` (`verificationStatus: 'verified'`, portfolio items, skills, rating), and `availability/{profUid}` (`availabilityStatus: 'available'`).
-- **Admin Document**: Populates `users/{adminUid}` (`role: 'admin'`, `onboardingStatus: 'completed'`).
+The demo-account prefill buttons and the role switcher are compiled only into
+development builds (`import.meta.env.DEV`). Production builds do not contain them.
 
 ---
 
-## 4. Manual Firebase Console Setup (Fallback)
+## 3. Admin authorization
 
-If automated provisioning cannot be run, accounts may be manually configured in the Firebase Console:
+`isAdmin()` in `firestore.rules` accepts only:
 
-1. **Firebase Authentication**:
-   - Go to **Authentication > Users** in the Firebase Console.
-   - Click **Add User** and create:
-     - `demo.client@alongby.example` with password `alongby123`
-     - `demo.professional@alongby.example` with password `alongby123`
-     - `demo.admin@alongby.example` with password `alongby123`
-2. **Firestore Database**:
-   - In the `users` collection, create or verify document ID matching each user's UID:
-     - For Admin: `{ "id": "<ADMIN_UID>", "email": "demo.admin@alongby.example", "role": "admin", "onboardingStatus": "completed", "accountStatus": "active" }`
-     - For Client: `{ "id": "<CLIENT_UID>", "email": "demo.client@alongby.example", "role": "client", "onboardingStatus": "completed", "accountStatus": "active" }`
-     - For Professional: `{ "id": "<PROF_UID>", "email": "demo.professional@alongby.example", "role": "professional", "onboardingStatus": "completed", "accountStatus": "active" }`
-   - In `professionalProfiles`, set `<PROF_UID>` with `verificationStatus: "verified"`.
+1. the `admin` custom claim on the Firebase Auth token, or
+2. `users/{uid}.role == 'admin'`, which only an existing admin can write.
+
+There is no email-based exception. To create a real administrator in production,
+set the custom claim with the Firebase Admin SDK from a trusted machine, or have an
+existing admin set `role: 'admin'` on the user document.
+
+---
+
+## 4. Security rules tests
+
+```bash
+npm run test:rules
+```
+
+Runs `tests/rules/firestore.rules.test.ts` against the Firestore emulator. CI runs
+the same suite on every pull request to `main`.

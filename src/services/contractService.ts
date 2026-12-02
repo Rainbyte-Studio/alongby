@@ -23,7 +23,7 @@ import {
   CONTRACT_TEMPLATE_METADATA,
   generateContractLegalSections,
 } from './contractTemplateService';
-import { removeUndefinedFields } from './firestoreUtils';
+import { removeUndefinedFields, getParticipantDocsByProject } from './firestoreUtils';
 import { defaultSignatureAdapter } from './esignature/AlongbyDevelopmentSignatureAdapter';
 
 /**
@@ -71,11 +71,10 @@ export const contractService = {
       if (current) return current;
     }
 
-    const q = query(collection(db, 'contracts'), where('projectId', '==', projectId));
-    const snap = await getDocs(q);
-    if (snap.empty) return null;
+    // Fallback query by projectId (participant-scoped for non-admins)
+    const contracts = await getParticipantDocsByProject<Contract>('contracts', projectId);
+    if (contracts.length === 0) return null;
 
-    const contracts = snap.docs.map((d) => d.data() as Contract);
     contracts.sort((a, b) => b.contractVersion - a.contractVersion);
     return contracts[0];
   },

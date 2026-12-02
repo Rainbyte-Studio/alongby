@@ -23,7 +23,7 @@ import { projectService } from './projectService';
 import { notificationService } from './notificationService';
 import { auditService } from './auditService';
 import { profileService } from './profileService';
-import { removeUndefinedFields } from './firestoreUtils';
+import { removeUndefinedFields, getParticipantDocsByProject } from './firestoreUtils';
 
 export const proposalService = {
   /**
@@ -47,12 +47,10 @@ export const proposalService = {
       if (current) return current;
     }
 
-    // Fallback query by projectId
-    const q = query(collection(db, 'proposals'), where('projectId', '==', projectId));
-    const querySnapshot = await getDocs(q);
-    if (querySnapshot.empty) return null;
+    // Fallback query by projectId (participant-scoped for non-admins)
+    const proposals = await getParticipantDocsByProject<Proposal>('proposals', projectId);
+    if (proposals.length === 0) return null;
 
-    const proposals = querySnapshot.docs.map((d) => d.data() as Proposal);
     // Sort descending by version
     proposals.sort((a, b) => b.version - a.version);
     return proposals[0];

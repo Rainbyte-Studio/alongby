@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { DEV_TOOLS_ENABLED } from '../../config/devTools';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import {
@@ -314,7 +315,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0 ml-auto">
           {currentUser && userProfile ? (
             <>
-              {/* Desktop Role Switcher (Dev / Evaluation) */}
+              {/* Desktop Role Switcher (development only) */}
+              {DEV_TOOLS_ENABLED && (
               <div className="relative hidden xl:block" ref={devMenuRef}>
                 <button
                   ref={devTriggerRef}
@@ -357,6 +359,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
                   </div>
                 )}
               </div>
+              )}
 
               {/* Notifications (all viewports); navigation lives in the drawer on compact screens. */}
               <NotificationBell />
@@ -512,7 +515,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
                     ))}
                   </div>
 
-                  {/* Role Switcher for Mobile Evaluation */}
+                  {/* Role Switcher for Mobile Evaluation (development only) */}
+                  {DEV_TOOLS_ENABLED && (
                   <div className="pt-4 border-t border-[var(--color-border)]">
                     <div className="px-1 pb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--color-text-muted)]">
                       <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -536,6 +540,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
                       ))}
                     </div>
                   </div>
+                  )}
 
                   {/* Mobile Sign Out */}
                   <div className="pt-4 border-t border-[var(--color-border)]">

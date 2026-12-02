@@ -1,341 +1,636 @@
 rules_version = '2';
 
+// Alongby Firestore Security Rules — Phase 1 hardening
+//
+// Principles:
+// - Default deny.
+// - Project, proposal and contract data is visible only to the project's client,
+//   the selected professional and administrators.
+// - Admin rights come only from users/{uid}.role == 'admin' or the `admin` custom claim.
+//   There is no email-based exception.
+// - Participants may only perform the specific state transitions the app needs, with
+//   field allowlists. Agreed commercial terms and signed contract content are immutable.
+// - Multi-document workflows still run client-side; these rules validate each write
+//   against the authoritative documents it depends on. Moving these workflows to
+//   trusted server code (Cloud Functions) is Phase 3.
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
+    // ---------------------------------------------------------------------
+    // Generic helpers
+    // ---------------------------------------------------------------------
     function isAuthenticated() {
       return request.auth != null;
     }
 
+    function uid() {
+      return request.auth.uid;
+    }
+
     function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return isAuthenticated() && uid() == userId;
     }
 
     function isAdmin() {
       return isAuthenticated() && (
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
         request.auth.token.admin == true ||
-        request.auth.token.email == 'demo.admin@alongby.example'
+        (exists(/databases/$(database)/documents/users/$(uid())) &&
+         get(/databases/$(database)/documents/users/$(uid())).data.role == 'admin')
       );
     }
 
-    // Users collection
-    match /users/{userId} {
-      // Any authenticated user can read their own user record; admins can read all
-      allow read: if isOwner(userId) || isAdmin();
-      
-      // Creation: authenticated user creating their own record; cannot self-assign admin role
-      allow create: if (isOwner(userId) && 
-        request.resource.data.role != 'admin' &&
-        request.resource.data.accountStatus in ['active', 'pending']) || isAdmin();
-      
-      // Update: user can update own profile fields, but CANNOT change their role or accountStatus
-      allow update: if isOwner(userId) && 
-        request.resource.data.role == resource.data.role &&
-        request.resource.data.accountStatus == resource.data.accountStatus;
-      
-      // Admins can update/delete any user (including roles)
-      allow update, delete: if isAdmin();
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
     }
 
-    // Client profiles
-    // Strict privacy boundary:
-    // - Only the client owner can read their own client profile document (contains sensitive billing, tax, and address details)
-    // - Authorized admins can read client profiles for governance
-    // - Unrelated clients and professionals cannot read arbitrary client profiles
-    // - Selected professionals access project-authorized client details via the shared Project/Proposal/Contract documents
+    function onlyChanges(keys) {
+      return changedKeys().hasOnly(keys);
+    }
+
+    function isRelativeLink(value) {
+      return value is string && value.matches('^/[^/].*');
+    }
+
+    // ---------------------------------------------------------------------
+    // Project helpers
+    // ---------------------------------------------------------------------
+    function projectPath(projectId) {
+      return /databases/$(database)/documents/projects/$(projectId);
+    }
+
+    function projectData(projectId) {
+      return get(projectPath(projectId)).data;
+    }
+
+    function projectExists(projectId) {
+      return exists(projectPath(projectId));
+    }
+
+    function isProjectClient(projectId) {
+      return isAuthenticated() && projectExists(projectId) &&
+        projectData(projectId).clientId == uid();
+    }
+
+    function isSelectedProfessional(projectId) {
+      return isAuthenticated() && projectExists(projectId) &&
+        projectData(projectId).get('selectedProfessionalId', null) == uid();
+    }
+
+    function isProjectParticipant(projectId) {
+      return isProjectClient(projectId) || isSelectedProfessional(projectId);
+    }
+
+    function isProjectParticipantUser(projectId, userId) {
+      return projectExists(projectId) && (
+        projectData(projectId).clientId == userId ||
+        projectData(projectId).get('selectedProfessionalId', null) == userId
+      );
+    }
+
+    // A professional holding a dispatched opportunity for the project.
+    function holdsOpportunity(opportunityId, projectId) {
+      return opportunityId is string &&
+        exists(/databases/$(database)/documents/opportunities/$(opportunityId)) &&
+        get(/databases/$(database)/documents/opportunities/$(opportunityId)).data.professionalId == uid() &&
+        get(/databases/$(database)/documents/opportunities/$(opportunityId)).data.projectId == projectId;
+    }
+
+    // Fields a client may never set directly on a project document.
+    function protectedProjectFields() {
+      return [
+        'clientId', 'selectedProfessionalId', 'selectedQuoteId', 'selectedShortlistId',
+        'selectedAt', 'currentProposalId', 'currentContractId'
+      ];
+    }
+
+    // ---------------------------------------------------------------------
+    // Users
+    // ---------------------------------------------------------------------
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Self-registration: only client or professional, never admin.
+      allow create: if (isOwner(userId) &&
+        request.resource.data.role in ['client', 'professional'] &&
+        request.resource.data.accountStatus in ['active', 'pending']) || isAdmin();
+
+      // Owners cannot change their role or account status.
+      allow update: if (isOwner(userId) &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.accountStatus == resource.data.accountStatus) || isAdmin();
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------------------------------------------------------------------
+    // Client profiles (billing, tax and address details) — owner and admin only
+    // ---------------------------------------------------------------------
     match /clientProfiles/{userId} {
       allow read: if isOwner(userId) || isAdmin();
       allow create: if isOwner(userId) || isAdmin();
-      allow update: if (isOwner(userId) && 
+      allow update: if (isOwner(userId) &&
         (!('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId) &&
         (!('createdAt' in request.resource.data) || request.resource.data.createdAt == resource.data.createdAt)) || isAdmin();
       allow delete: if isAdmin();
     }
 
+    // ---------------------------------------------------------------------
     // Professional profiles
+    // ---------------------------------------------------------------------
     match /professionalProfiles/{userId} {
-      // Owner or admin can read; clients can view verified profiles on shortlists
-      allow read: if isOwner(userId) || isAdmin() || (isAuthenticated() && resource.data.verificationStatus == 'verified');
-      
-      // Creation by owner or admin
-      allow create: if (isOwner(userId) && 
+      // Owner, admin, or any signed-in user for verified profiles (shown on shortlists).
+      allow read: if isOwner(userId) || isAdmin() ||
+        (isAuthenticated() && resource.data.verificationStatus == 'verified');
+
+      allow create: if (isOwner(userId) &&
         request.resource.data.verificationStatus in ['draft', 'submitted']) || isAdmin();
-      
-      // Update by owner: cannot self-verify, cannot modify completed projects, curation, or ratings
-      allow update: if (isOwner(userId) && 
-        (!('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId) &&
-        (!('createdAt' in request.resource.data) || request.resource.data.createdAt == resource.data.createdAt) &&
-        (!('verificationStatus' in request.resource.data) || request.resource.data.verificationStatus == resource.data.verificationStatus) &&
-        (!('completedProjectCount' in request.resource.data) || request.resource.data.completedProjectCount == resource.data.completedProjectCount) &&
-        (!('averageRating' in request.resource.data) || request.resource.data.averageRating == resource.data.averageRating)) || isAdmin();
-      
-      // Admin can update any field (including verificationStatus) and delete
-      allow update, delete: if isAdmin();
+
+      // Owners cannot self-verify or edit curation and rating fields.
+      allow update: if (isOwner(userId) &&
+        !changedKeys().hasAny(['userId', 'createdAt', 'completedProjectCount', 'averageRating']) &&
+        (!('verificationStatus' in changedKeys()) ||
+          (resource.data.get('verificationStatus', 'draft') in ['draft', 'rejected'] &&
+           request.resource.data.verificationStatus == 'submitted'))) || isAdmin();
+
+      allow delete: if isAdmin();
     }
 
+    // ---------------------------------------------------------------------
     // Professional availability
+    // ---------------------------------------------------------------------
     match /availability/{userId} {
       allow read: if isOwner(userId) || isAdmin();
       allow create, update: if isOwner(userId) || isAdmin();
       allow delete: if isAdmin();
     }
 
-    // Audit / Activity events
+    // ---------------------------------------------------------------------
+    // Audit log — append-only, admin-readable
+    // ---------------------------------------------------------------------
     match /auditEvents/{eventId} {
       allow read: if isAdmin();
-      allow create: if isAuthenticated() && request.resource.data.actorId == request.auth.uid;
-      allow update, delete: if false; // immutable audit log
+      allow create: if isAuthenticated() && request.resource.data.actorId == uid();
+      allow update, delete: if false;
     }
 
-    // Projects (Phase 2)
+    // ---------------------------------------------------------------------
+    // Projects
+    // ---------------------------------------------------------------------
     match /projects/{projectId} {
-      // Client, matched specialists, and admin can read projects
-      allow read: if isAuthenticated();
+      allow read: if isAdmin() || (isAuthenticated() && (
+        resource.data.clientId == uid() ||
+        resource.data.get('selectedProfessionalId', null) == uid()
+      ));
 
-      // Create: clients create drafts owned by themselves; admins can provision projects
-      allow create: if isAuthenticated() && (
-        isAdmin() || (
-          request.resource.data.clientId == request.auth.uid &&
-          request.resource.data.status == 'draft'
+      // Clients create their own drafts; admins may provision projects.
+      allow create: if isAdmin() || (
+        isAuthenticated() &&
+        request.resource.data.clientId == uid() &&
+        request.resource.data.status == 'draft' &&
+        !request.resource.data.keys().hasAny(protectedProjectFields().removeAll(['clientId']))
+      );
+
+      allow update: if isAdmin() || (
+        isAuthenticated() &&
+        request.resource.data.clientId == resource.data.clientId && (
+          ownerEditsDraft() ||
+          ownerSelectsProfessional() ||
+          participantPublishesProposal() ||
+          participantMarksProposalAccepted() ||
+          participantAttachesContract() ||
+          participantMarksContractSigned()
         )
       );
 
-      // Update: client can update their draft, submit draft, select professional, accept proposal, or execute contract. Cannot change clientId.
-      allow update: if isAuthenticated() && (
-        (isOwner(resource.data.clientId) && 
-         request.resource.data.clientId == resource.data.clientId &&
-         (request.resource.data.status == resource.data.status ||
-          (resource.data.status == 'draft' && 
-           (request.resource.data.status == 'draft' || request.resource.data.status == 'submitted')) ||
-          (resource.data.status == 'shortlist_ready' && 
-           request.resource.data.status == 'professional_selected') ||
-          (resource.data.status in ['professional_selected', 'proposal_pending', 'proposal_accepted', 'contract_pending', 'awaiting_signatures'] && 
-           request.resource.data.status in ['proposal_pending', 'proposal_accepted', 'contract_pending', 'awaiting_signatures', 'awaiting_deposit'])))
-        ||
-        (resource.data.selectedProfessionalId == request.auth.uid &&
-         request.resource.data.clientId == resource.data.clientId &&
-         (request.resource.data.status == resource.data.status ||
-          (resource.data.status in ['professional_selected', 'proposal_pending', 'proposal_accepted', 'contract_pending', 'awaiting_signatures'] &&
-           request.resource.data.status in ['proposal_pending', 'proposal_accepted', 'contract_pending', 'awaiting_signatures', 'awaiting_deposit'])))
-        || isAdmin()
-      );
+      // A. Client edits or submits their own draft.
+      function ownerEditsDraft() {
+        return resource.data.clientId == uid() &&
+          resource.data.status == 'draft' &&
+          request.resource.data.status in ['draft', 'submitted'] &&
+          !changedKeys().hasAny(protectedProjectFields());
+      }
 
-      // Delete: allow admin, or the authenticated client who owns the project ONLY IF status is 'draft'
+      // B. Client selects a professional from the published shortlist.
+      //    The selection record must already exist and match.
+      function ownerSelectsProfessional() {
+        let selectionPath = /databases/$(database)/documents/projects/$(projectId)/selection/current;
+        return resource.data.clientId == uid() &&
+          resource.data.status == 'shortlist_ready' &&
+          request.resource.data.status == 'professional_selected' &&
+          onlyChanges(['status', 'selectedProfessionalId', 'selectedQuoteId', 'selectedShortlistId', 'selectedAt', 'updatedAt']) &&
+          exists(selectionPath) &&
+          get(selectionPath).data.professionalId == request.resource.data.selectedProfessionalId &&
+          get(selectionPath).data.quoteId == request.resource.data.selectedQuoteId;
+      }
+
+      function isParticipantOfResource() {
+        return resource.data.clientId == uid() ||
+          resource.data.get('selectedProfessionalId', null) == uid();
+      }
+
+      // C. Proposal v1 created, or a revised version published.
+      function participantPublishesProposal() {
+        let proposalPath = /databases/$(database)/documents/proposals/$(request.resource.data.currentProposalId);
+        return isParticipantOfResource() &&
+          resource.data.status in ['professional_selected', 'proposal_pending'] &&
+          request.resource.data.status == 'proposal_pending' &&
+          onlyChanges(['status', 'currentProposalId', 'updatedAt']) &&
+          exists(proposalPath) &&
+          get(proposalPath).data.projectId == projectId &&
+          get(proposalPath).data.status == 'pending_review';
+      }
+
+      // D. Both parties accepted the current proposal.
+      function participantMarksProposalAccepted() {
+        return isParticipantOfResource() &&
+          resource.data.status == 'proposal_pending' &&
+          request.resource.data.status == 'proposal_accepted' &&
+          onlyChanges(['status', 'updatedAt']) &&
+          get(/databases/$(database)/documents/proposals/$(resource.data.currentProposalId)).data.status == 'accepted';
+      }
+
+      // E. Contract generated from the accepted proposal.
+      function participantAttachesContract() {
+        let contractPath = /databases/$(database)/documents/contracts/$(request.resource.data.currentContractId);
+        return isParticipantOfResource() &&
+          resource.data.status in ['proposal_accepted', 'contract_pending'] &&
+          request.resource.data.status == 'awaiting_signatures' &&
+          onlyChanges(['status', 'currentContractId', 'updatedAt']) &&
+          exists(contractPath) &&
+          get(contractPath).data.projectId == projectId &&
+          get(contractPath).data.proposalId == resource.data.currentProposalId;
+      }
+
+      // F. Contract fully signed: the project waits for the deposit.
+      function participantMarksContractSigned() {
+        return isParticipantOfResource() &&
+          resource.data.status == 'awaiting_signatures' &&
+          request.resource.data.status == 'awaiting_deposit' &&
+          onlyChanges(['status', 'updatedAt']) &&
+          get(/databases/$(database)/documents/contracts/$(resource.data.currentContractId)).data.status == 'fully_signed';
+      }
+
+      // Delete: admin, or the owning client while the project is a draft.
       allow delete: if isAdmin() || (
         isAuthenticated() &&
-        isOwner(resource.data.clientId) &&
+        resource.data.clientId == uid() &&
         resource.data.status == 'draft'
       );
 
-      // Immutable brief snapshots subcollection
+      // Immutable brief snapshots (created at submission, while still a draft).
       match /briefSnapshots/{snapshotId} {
-        allow read: if isAuthenticated();
-        allow create: if isAuthenticated() && 
-          request.resource.data.createdBy == request.auth.uid;
-        allow update: if false; // strictly immutable
+        allow read: if isAdmin() || isProjectParticipant(projectId);
+        allow create: if isAdmin() || (
+          isProjectClient(projectId) &&
+          projectData(projectId).status == 'draft' &&
+          request.resource.data.createdBy == uid()
+        );
+        allow update: if false;
         allow delete: if isAdmin() || (
-          isAuthenticated() &&
-          isOwner(get(/databases/$(database)/documents/projects/$(projectId)).data.clientId) &&
-          get(/databases/$(database)/documents/projects/$(projectId)).data.status == 'draft'
+          isProjectClient(projectId) && projectData(projectId).status == 'draft'
         );
       }
 
-      // Project activity events subcollection
+      // Project activity timeline — append-only.
       match /activityEvents/{eventId} {
-        allow read: if isAuthenticated();
-        allow create: if isAuthenticated();
-        allow update: if false; // strictly immutable
+        allow read: if isAdmin() || isProjectParticipant(projectId);
+        allow create: if isAuthenticated() &&
+          request.resource.data.actorId == uid() &&
+          request.resource.data.projectId == projectId && (
+            isAdmin() ||
+            isProjectParticipant(projectId) ||
+            holdsOpportunity(request.resource.data.get('metadata', {}).get('opportunityId', null), projectId)
+          );
+        allow update: if false;
         allow delete: if isAdmin() || (
-          isAuthenticated() &&
-          isOwner(get(/databases/$(database)/documents/projects/$(projectId)).data.clientId) &&
-          get(/databases/$(database)/documents/projects/$(projectId)).data.status == 'draft'
+          isProjectClient(projectId) && projectData(projectId).status == 'draft'
         );
       }
 
-      // Project match candidates (Phase 3)
-      // Confidential candidate pool & internal scores: readable only by Admin;
-      // writable by Admin, and by client project owner during initial matching generation;
-      // matched professional may update response status (responded/passed) on their own record
+      // Confidential match candidates and internal scores.
       match /matches/{matchId} {
         allow read: if isAdmin();
-        allow create, delete: if isAdmin() || (
-          isAuthenticated() &&
-          exists(/databases/$(database)/documents/projects/$(projectId)) &&
-          isOwner(get(/databases/$(database)/documents/projects/$(projectId)).data.clientId)
-        );
+        allow create, delete: if isAdmin();
         allow update: if isAdmin() || (
+          // Matched professional records their own response.
           isAuthenticated() &&
-          exists(/databases/$(database)/documents/projects/$(projectId)) &&
-          isOwner(get(/databases/$(database)/documents/projects/$(projectId)).data.clientId)
-        ) || (
-          isAuthenticated() &&
-          resource.data.professionalId == request.auth.uid &&
+          resource.data.professionalId == uid() &&
           request.resource.data.professionalId == resource.data.professionalId &&
           request.resource.data.matchScore == resource.data.matchScore &&
           request.resource.data.status in ['responded', 'passed']
+        ) || (
+          // Client marks selection outcome after choosing a professional.
+          isProjectClient(projectId) &&
+          projectData(projectId).status == 'professional_selected' &&
+          onlyChanges(['status', 'updatedAt']) &&
+          request.resource.data.status ==
+            (resource.data.professionalId == projectData(projectId).selectedProfessionalId ? 'selected' : 'not_selected')
         );
       }
 
-      // Internal shortlists (Phase 4) - Admin only
+      // Internal shortlists — admin only.
       match /shortlists/{shortlistId} {
         allow read, write: if isAdmin();
       }
 
-      // Client-Safe Published Shortlist (Phase 4)
+      // Client-safe published shortlist — written by admins; the client may only
+      // record which professional they selected.
       match /publishedShortlist/{snapshotId} {
-        allow read: if isAdmin() || (
-          isAuthenticated() &&
-          exists(/databases/$(database)/documents/projects/$(projectId)) &&
-          isOwner(get(/databases/$(database)/documents/projects/$(projectId)).data.clientId)
-        );
-        allow write: if isAdmin() || (
-          isAuthenticated() &&
-          exists(/databases/$(database)/documents/projects/$(projectId)) &&
-          isOwner(get(/databases/$(database)/documents/projects/$(projectId)).data.clientId)
+        allow read: if isAdmin() || isProjectClient(projectId);
+        allow create, delete: if isAdmin();
+        allow update: if isAdmin() || (
+          isProjectClient(projectId) &&
+          projectData(projectId).status == 'professional_selected' &&
+          onlyChanges(['status', 'selectedProfessionalId', 'selectedAt']) &&
+          request.resource.data.status == 'selection_made' &&
+          request.resource.data.selectedProfessionalId == projectData(projectId).selectedProfessionalId
         );
       }
 
-      // Professional Selection Record (Phase 4)
+      // Immutable selection record. Its commercial snapshot must match the
+      // professional's submitted quote for this project.
       match /selection/{selectionId} {
-        allow read, write: if isAuthenticated();
+        allow read: if isAdmin() || isProjectParticipant(projectId);
+        allow create: if isAdmin() || (
+          isProjectClient(projectId) &&
+          projectData(projectId).status == 'shortlist_ready' &&
+          request.resource.data.projectId == projectId &&
+          request.resource.data.selectedBy == uid() &&
+          validSelectionQuote()
+        );
+        allow update, delete: if isAdmin();
+
+        function validSelectionQuote() {
+          let quotePath = /databases/$(database)/documents/quotes/$(request.resource.data.quoteId);
+          let quote = get(quotePath).data;
+          return exists(quotePath) &&
+            quote.projectId == projectId &&
+            quote.professionalId == request.resource.data.professionalId &&
+            quote.amountMinor == request.resource.data.selectionSnapshot.amountMinor &&
+            quote.currency == request.resource.data.selectionSnapshot.currency;
+        }
       }
     }
 
-    // Professional Opportunities (Phase 3 & 4)
+    // ---------------------------------------------------------------------
+    // Professional opportunities
+    // ---------------------------------------------------------------------
     match /opportunities/{opportunityId} {
-      // Professional can read their own opportunities; Admin can read all
       allow read: if isAuthenticated() && (
-        resource.data.professionalId == request.auth.uid || isAdmin()
+        resource.data.professionalId == uid() || isAdmin()
       );
 
-      // Only admins (or system) create opportunities
       allow create: if isAdmin();
 
-      // Professional can update response on their own opportunity if not expired, or client project owner updates selection
-      allow update: if isAuthenticated() && (
+      allow update: if isAdmin() || (
+        // Professional views or responds to their own opportunity.
+        isAuthenticated() &&
+        resource.data.professionalId == uid() &&
+        request.resource.data.professionalId == resource.data.professionalId &&
+        request.resource.data.projectId == resource.data.projectId &&
+        (!('matchId' in resource.data) || request.resource.data.matchId == resource.data.matchId) &&
+        (!('projectSnapshotId' in resource.data) || request.resource.data.projectSnapshotId == resource.data.projectSnapshotId) &&
+        (!('createdBy' in resource.data) || request.resource.data.createdBy == resource.data.createdBy) &&
+        request.resource.data.expiresAt == resource.data.expiresAt &&
         (
-          resource.data.professionalId == request.auth.uid &&
-          request.resource.data.professionalId == resource.data.professionalId &&
-          request.resource.data.projectId == resource.data.projectId &&
-          (!('matchId' in resource.data) || request.resource.data.matchId == resource.data.matchId) &&
-          (!('projectSnapshotId' in resource.data) || request.resource.data.projectSnapshotId == resource.data.projectSnapshotId) &&
-          (!('createdBy' in resource.data) || request.resource.data.createdBy == resource.data.createdBy) &&
-          request.resource.data.expiresAt == resource.data.expiresAt &&
-          (
-            // View transition
-            (resource.data.status == 'pending' && request.resource.data.status == 'viewed') ||
-            // Response transitions
-            (resource.data.status in ['pending', 'viewed'] && 
-             request.resource.data.status in ['interested', 'alternative_proposal', 'passed'])
-          )
-        ) ||
-        (
-          // Client owner updating status during professional selection
-          exists(/databases/$(database)/documents/projects/$(resource.data.projectId)) &&
-          isOwner(get(/databases/$(database)/documents/projects/$(resource.data.projectId)).data.clientId)
-        ) ||
-        isAdmin()
+          (resource.data.status == 'pending' && request.resource.data.status == 'viewed') ||
+          (resource.data.status in ['pending', 'viewed'] &&
+           request.resource.data.status in ['interested', 'alternative_proposal', 'passed'])
+        )
+      ) || (
+        // Client marks selection outcome after choosing a professional.
+        isProjectClient(resource.data.projectId) &&
+        projectData(resource.data.projectId).status == 'professional_selected' &&
+        onlyChanges(['status', 'updatedAt']) &&
+        request.resource.data.status ==
+          (resource.data.professionalId == projectData(resource.data.projectId).selectedProfessionalId ? 'selected' : 'not_selected')
       );
 
       allow delete: if isAdmin();
     }
 
-    // Quotes & Alternative Proposals (Phase 3 & 4)
+    // ---------------------------------------------------------------------
+    // Quotes and alternative proposals
+    // ---------------------------------------------------------------------
     match /quotes/{quoteId} {
-      // Professional can read their own quotes; Admin can read all; Clients cannot view directly in Phase 3
       allow read: if isAuthenticated() && (
-        resource.data.professionalId == request.auth.uid || isAdmin()
+        resource.data.professionalId == uid() || isAdmin()
       );
 
-      // Creation by professional bound to valid dispatched opportunity
-      allow create: if isAuthenticated() && (
-        isAdmin() || (
-          request.resource.data.professionalId == request.auth.uid &&
-          request.resource.data.status == 'submitted' &&
-          request.resource.data.opportunityId != null &&
-          exists(/databases/$(database)/documents/opportunities/$(request.resource.data.opportunityId)) &&
-          get(/databases/$(database)/documents/opportunities/$(request.resource.data.opportunityId)).data.professionalId == request.auth.uid &&
-          get(/databases/$(database)/documents/opportunities/$(request.resource.data.opportunityId)).data.projectId == request.resource.data.projectId &&
-          get(/databases/$(database)/documents/opportunities/$(request.resource.data.opportunityId)).data.status in ['pending', 'viewed']
+      // Professional quote bound to their own open opportunity for the same project.
+      allow create: if isAdmin() || (
+        isAuthenticated() &&
+        request.resource.data.professionalId == uid() &&
+        request.resource.data.status == 'submitted' &&
+        request.resource.data.opportunityId is string &&
+        exists(/databases/$(database)/documents/opportunities/$(request.resource.data.opportunityId)) &&
+        get(/databases/$(database)/documents/opportunities/$(request.resource.data.opportunityId)).data.professionalId == uid() &&
+        get(/databases/$(database)/documents/opportunities/$(request.resource.data.opportunityId)).data.projectId == request.resource.data.projectId &&
+        get(/databases/$(database)/documents/opportunities/$(request.resource.data.opportunityId)).data.status in ['pending', 'viewed']
+      );
+
+      allow update: if isAdmin() || (
+        // Client marks selection outcome after choosing a professional.
+        isProjectClient(resource.data.projectId) &&
+        projectData(resource.data.projectId).status == 'professional_selected' &&
+        onlyChanges(['status', 'updatedAt']) &&
+        request.resource.data.status ==
+          (resource.data.professionalId == projectData(resource.data.projectId).selectedProfessionalId ? 'selected' : 'not_selected')
+      );
+
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // In-app notifications
+    // ---------------------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && (resource.data.userId == uid() || isAdmin());
+
+      // Users may notify themselves; project participants may notify the other
+      // participant; the project's client may notify professionals about the
+      // outcome of their shortlist. Links must stay inside the app.
+      allow create: if isAdmin() || (
+        isAuthenticated() &&
+        request.resource.data.keys().hasOnly(['id', 'userId', 'type', 'title', 'message', 'link', 'read', 'createdAt', 'metadata']) &&
+        request.resource.data.read == false &&
+        request.resource.data.userId is string &&
+        (!('link' in request.resource.data) || isRelativeLink(request.resource.data.link)) && (
+          request.resource.data.userId == uid() ||
+          notifiesWithinProject(request.resource.data.get('metadata', {}).get('projectId', null))
         )
       );
 
-      // Updates by admin or client project owner updating selection status
+      function notifiesWithinProject(projectId) {
+        return projectId is string &&
+          isProjectParticipant(projectId) &&
+          (isProjectParticipantUser(projectId, request.resource.data.userId) || isProjectClient(projectId));
+      }
+
+      // Recipients may only mark notifications as read.
       allow update: if isAdmin() || (
-        isAuthenticated() && 
-        exists(/databases/$(database)/documents/projects/$(resource.data.projectId)) &&
-        isOwner(get(/databases/$(database)/documents/projects/$(resource.data.projectId)).data.clientId)
+        isAuthenticated() &&
+        resource.data.userId == uid() &&
+        onlyChanges(['read', 'readAt'])
       );
-      allow delete: if false;
+
+      allow delete: if isAuthenticated() && (resource.data.userId == uid() || isAdmin());
     }
 
-    // In-App Notifications (Phase 4)
-    match /notifications/{notificationId} {
-      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isAuthenticated();
-      allow update, delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-    }
-
-    // Final Commercial Proposals (Phase 5)
+    // ---------------------------------------------------------------------
+    // Commercial proposals
+    // ---------------------------------------------------------------------
     match /proposals/{proposalId} {
-      // Client owner, assigned professional, or admin can read
-      allow read: if isAuthenticated();
+      allow read: if isAdmin() || (isAuthenticated() && (
+        resource.data.clientId == uid() || resource.data.professionalId == uid()
+      ));
 
-      // Create: Admin or authenticated participant
-      allow create: if isAuthenticated() && (
-        request.resource.data.clientId == request.auth.uid ||
-        request.resource.data.professionalId == request.auth.uid ||
-        isAdmin()
+      allow create: if isAdmin() || (
+        isAuthenticated() &&
+        (request.resource.data.clientId == uid() || request.resource.data.professionalId == uid()) &&
+        validNewProposal()
       );
 
-      // Update: Client, professional or admin
-      // Critical project/user bindings cannot be forged
-      allow update: if isAuthenticated() && (
-        (
-          (resource.data.clientId == request.auth.uid || resource.data.professionalId == request.auth.uid) &&
-          request.resource.data.clientId == resource.data.clientId &&
-          request.resource.data.professionalId == resource.data.professionalId &&
-          request.resource.data.projectId == resource.data.projectId
-        ) ||
-        isAdmin()
+      function validNewProposal() {
+        let data = request.resource.data;
+        let terms = data.commercialTerms;
+        let project = projectData(data.projectId);
+        return projectExists(data.projectId) &&
+          project.clientId == data.clientId &&
+          project.get('selectedProfessionalId', null) == data.professionalId &&
+          data.status == 'pending_review' &&
+          data.get('clientAcceptance', null) == null &&
+          data.get('professionalAcceptance', null) == null &&
+          data.version is int && data.version >= 1 &&
+          proposalId == 'prop_' + data.projectId + '_v' + string(data.version) &&
+          terms.phase1AmountMinor is int && terms.phase2AmountMinor is int &&
+          terms.phase1AmountMinor > 0 && terms.phase2AmountMinor > 0 &&
+          terms.phase1AmountMinor + terms.phase2AmountMinor == terms.totalAmountMinor &&
+          (data.version == 1 ? matchesSelection(data) : supersedesPrevious(data));
+      }
+
+      // Version 1 must carry exactly the selected quote amount.
+      function matchesSelection(data) {
+        let selection = get(/databases/$(database)/documents/projects/$(data.projectId)/selection/current).data;
+        return selection.professionalId == data.professionalId &&
+          selection.selectionSnapshot.amountMinor == data.commercialTerms.totalAmountMinor;
+      }
+
+      // Later versions require the previous version to have been superseded by this one.
+      function supersedesPrevious(data) {
+        let previous = get(/databases/$(database)/documents/proposals/$('prop_' + data.projectId + '_v' + string(data.version - 1))).data;
+        return previous.status == 'superseded' &&
+          previous.supersededByProposalId == proposalId;
+      }
+
+      // Participants may record their own acceptance, request changes, or mark the
+      // proposal superseded. Commercial content can never be edited in place, and an
+      // accepted or superseded proposal is frozen.
+      allow update: if isAdmin() || (
+        isAuthenticated() &&
+        (resource.data.clientId == uid() || resource.data.professionalId == uid()) &&
+        resource.data.status in ['pending_review', 'changes_requested'] &&
+        onlyChanges(['status', 'clientAcceptance', 'professionalAcceptance', 'changeRequests', 'acceptedAt', 'supersededByProposalId', 'updatedAt']) &&
+        acceptanceChangeAllowed('clientAcceptance', resource.data.clientId) &&
+        acceptanceChangeAllowed('professionalAcceptance', resource.data.professionalId) &&
+        request.resource.data.get('changeRequests', []).size() >= resource.data.get('changeRequests', []).size() &&
+        proposalStatusChangeAllowed()
       );
+
+      // A party's acceptance may only be set by that party, or cleared when changes are requested.
+      function acceptanceChangeAllowed(field, partyId) {
+        return !(field in changedKeys()) ||
+          request.resource.data.get(field, null) == null ||
+          (uid() == partyId &&
+           request.resource.data.get(field, {}).get('accepted', false) == true &&
+           request.resource.data.get(field, {}).get('acceptedBy', null) == uid());
+      }
+
+      function proposalStatusChangeAllowed() {
+        let next = request.resource.data.status;
+        return next == resource.data.status ||
+          (next == 'changes_requested' &&
+            request.resource.data.get('clientAcceptance', null) == null &&
+            request.resource.data.get('professionalAcceptance', null) == null) ||
+          (next == 'accepted' &&
+            request.resource.data.get('clientAcceptance', {}).get('accepted', false) == true &&
+            request.resource.data.get('professionalAcceptance', {}).get('accepted', false) == true) ||
+          (next == 'superseded' && request.resource.data.get('supersededByProposalId', null) is string);
+      }
 
       allow delete: if isAdmin();
     }
 
-    // Formal Contracts & Electronic Signatures (Phase 5)
+    // ---------------------------------------------------------------------
+    // Contracts and electronic signatures
+    // ---------------------------------------------------------------------
     match /contracts/{contractId} {
-      // Client, assigned professional, or admin can read
-      allow read: if isAuthenticated();
+      allow read: if isAdmin() || (isAuthenticated() && (
+        resource.data.clientId == uid() || resource.data.professionalId == uid()
+      ));
 
-      // Create: Admin or authenticated participant
-      allow create: if isAuthenticated() && (
-        request.resource.data.clientId == request.auth.uid ||
-        request.resource.data.professionalId == request.auth.uid ||
-        isAdmin()
+      allow create: if isAdmin() || (
+        isAuthenticated() &&
+        (request.resource.data.clientId == uid() || request.resource.data.professionalId == uid()) &&
+        validNewContract()
       );
 
-      // Update: Client, professional, or admin during signing workflow
-      // Contract number and project binding cannot change
-      allow update: if isAuthenticated() && (
-        (
-          (resource.data.clientId == request.auth.uid || resource.data.professionalId == request.auth.uid) &&
-          request.resource.data.clientId == resource.data.clientId &&
-          request.resource.data.professionalId == resource.data.professionalId &&
-          request.resource.data.projectId == resource.data.projectId &&
-          request.resource.data.contractNumber == resource.data.contractNumber
-        ) ||
-        isAdmin()
+      // A contract can only be generated from the accepted proposal, with its exact
+      // commercial terms and two unsigned signers (client first, professional second).
+      function validNewContract() {
+        let data = request.resource.data;
+        let proposal = get(/databases/$(database)/documents/proposals/$(data.proposalId)).data;
+        let signers = data.eSignature.signers;
+        return contractId == 'cont_' + data.projectId + '_v1' &&
+          proposal.status == 'accepted' &&
+          proposal.projectId == data.projectId &&
+          proposal.clientId == data.clientId &&
+          proposal.professionalId == data.professionalId &&
+          data.proposalSnapshot.commercialTerms == proposal.commercialTerms &&
+          data.status == 'awaiting_signatures' &&
+          signers.size() == 2 &&
+          signers[0].userId == data.clientId && signers[0].status == 'pending' &&
+          signers[1].userId == data.professionalId && signers[1].status == 'pending';
+      }
+
+      // Each party may only add their own signature. Contract content, parties,
+      // signer list and existing audit entries cannot change.
+      allow update: if isAdmin() || (
+        isAuthenticated() &&
+        (resource.data.clientId == uid() || resource.data.professionalId == uid()) &&
+        resource.data.status in ['awaiting_signatures', 'partially_signed'] &&
+        onlyChanges(['status', 'eSignature', 'fullySignedAt', 'updatedAt']) &&
+        request.resource.data.eSignature.diff(resource.data.eSignature).affectedKeys()
+          .hasOnly(['status', 'signers', 'completedAt', 'auditLog']) &&
+        request.resource.data.eSignature.signers.size() == 2 &&
+        signerChangeAllowed(0) &&
+        signerChangeAllowed(1) &&
+        request.resource.data.eSignature.auditLog.size() == resource.data.eSignature.auditLog.size() + 1 &&
+        contractStatusMatchesSigners()
       );
 
-      // Contracts are immutable legal documents - delete forbidden
+      function signerChangeAllowed(i) {
+        let before = resource.data.eSignature.signers[i];
+        let after = request.resource.data.eSignature.signers[i];
+        return after.userId == before.userId &&
+          after.role == before.role &&
+          (after == before ||
+            (before.userId == uid() && before.status != 'signed' && after.status == 'signed'));
+      }
+
+      function contractStatusMatchesSigners() {
+        let signers = request.resource.data.eSignature.signers;
+        let allSigned = signers[0].status == 'signed' && signers[1].status == 'signed';
+        return (allSigned && request.resource.data.status == 'fully_signed') ||
+          (!allSigned && request.resource.data.status == 'partially_signed');
+      }
+
+      // Contracts are legal records — never deleted.
       allow delete: if false;
     }
 
-    // Default deny for all other collections
+    // Default deny
     match /{document=**} {
       allow read, write: if false;
     }

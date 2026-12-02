@@ -1,3 +1,4 @@
+import { DEMO_PASSWORD, AUTH_EMULATOR_URL, FIRESTORE_EMULATOR } from './emulatorGuard';
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { doc, getDoc, updateDoc, setDoc, collection } from 'firebase/firestore';
 import { auth, db } from '../src/services/firebase';
@@ -7,9 +8,9 @@ import { matchingService } from '../src/services/matchingService';
 import { projectService } from '../src/services/projectService';
 
 const CREDENTIALS = {
-  admin: { email: 'demo.admin@alongby.example', pass: 'alongby123' },
-  professional: { email: 'demo.professional@alongby.example', pass: 'alongby123' },
-  professional2: { email: 'demo.professional2@alongby.example', pass: 'alongby123' },
+  admin: { email: 'demo.admin@alongby.example', pass: DEMO_PASSWORD },
+  professional: { email: 'demo.professional@alongby.example', pass: DEMO_PASSWORD },
+  professional2: { email: 'demo.professional2@alongby.example', pass: DEMO_PASSWORD },
 };
 
 function assert(condition: boolean, message: string) {
@@ -38,7 +39,7 @@ async function runQuoteRegressionSuite() {
   await signInWithEmailAndPassword(auth, CREDENTIALS.admin.email, CREDENTIALS.admin.pass);
 
   // Create project as Client
-  const clientAuth = await signInWithEmailAndPassword(auth, 'demo.client@alongby.example', 'alongby123');
+  const clientAuth = await signInWithEmailAndPassword(auth, 'demo.client@alongby.example', DEMO_PASSWORD);
   const clientUid = clientAuth.user.uid;
 
   const testProject = await projectService.createDraft(clientUid, 'Demo Client', 'Apex Studio', {

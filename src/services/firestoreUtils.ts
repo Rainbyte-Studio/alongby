@@ -6,7 +6,12 @@ import {
   addDoc,
   CollectionReference,
   DocumentData,
+  collection,
+  getDocs,
+  query,
+  where,
 } from 'firebase/firestore';
+import { auth, db } from './firebase';
 
 /**
  * Recursively removes all keys with `undefined` values from an object or array.
@@ -98,4 +103,41 @@ export async function safeAddDoc<T extends DocumentData>(
 ): Promise<DocumentReference<T>> {
   const sanitized = removeUndefinedFields(data);
   return await addDoc(reference, sanitized as any);
+}
+
+/**
+ * Loads the proposals or contracts that belong to a project and that the
+ * signed-in user may read.
+ *
+ * Security rules only let administrators list these collections by projectId
+ * alone. Participants must constrain the query to documents where they are the
+ * client or the professional, otherwise Firestore rejects the whole query.
+ */
+export async function getParticipantDocsByProject<T>(
+  collectionName: 'proposals' | 'contracts',
+  projectId: string
+): Promise<T[]> {
+  const base = collection(db, collectionName);
+  try {
+    const snap = await getDocs(query(base, where('projectId', '==', projectId)));
+    return snap.docs.map((d) => d.data() as T);
+  } catch (err: any) {
+    if (err?.code !== 'permission-denied') throw err;
+  }
+
+  const currentUid = auth.currentUser?.uid;
+  if (!currentUid) return [];
+
+  const results = new Map<string, T>();
+  for (const field of ['clientId', 'professionalId'] as const) {
+    try {
+      const snap = await getDocs(
+        query(base, where('projectId', '==', projectId), where(field, '==', currentUid))
+      );
+      snap.docs.forEach((d) => results.set(d.id, d.data() as T));
+    } catch (err: any) {
+      if (err?.code !== 'permission-denied') throw err;
+    }
+  }
+  return Array.from(results.values());
 }

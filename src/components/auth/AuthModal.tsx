@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
+import { DEV_TOOLS_ENABLED } from '../../config/devTools';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Alert } from '../ui/Alert';
@@ -8,6 +9,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Briefcase, UserCheck, Check, ChevronDown } from 'lucide-react';
 import { AlongbyWordmark } from '../brand/AlongbyWordmark';
+
+// Emulator-only demo password, read from VITE_DEMO_PASSWORD. Never a production credential.
+const DEV_DEMO_PASSWORD: string = import.meta.env.DEV ? import.meta.env.VITE_DEMO_PASSWORD || '' : '';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -127,7 +131,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const fillDemoAccount = (roleToFill: 'client' | 'professional' | 'admin') => {
     setMode('signin');
     setEmail(`demo.${roleToFill}@alongby.example`);
-    setPassword('alongby123');
+    setPassword(DEV_DEMO_PASSWORD);
     setDisplayName(
       `Demo ${roleToFill.charAt(0).toUpperCase() + roleToFill.slice(1)}`
     );
@@ -312,7 +316,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </Button>
       </form>
 
-      {/* Discreet Evaluation Account Switcher (preserves existing rapid evaluation helpers) */}
+      {/* Evaluation account prefill — development builds only (Firebase emulators). */}
+      {DEV_TOOLS_ENABLED && (
       <div className="mt-5 pt-4 border-t border-[var(--color-border)]">
         <button
           type="button"
@@ -333,7 +338,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="mt-2.5 p-3 rounded-[var(--radius-button)] bg-[var(--color-surface-secondary)] border border-[var(--color-border)] space-y-2.5">
             <div className="flex items-center justify-between text-xs text-[var(--color-text-secondary)] tabular-nums">
               <span>Select role to prefill sign-in:</span>
-              <span className="text-[var(--color-text-muted)]">pass: alongby123</span>
+              <span className="text-[var(--color-text-muted)]">emulator only</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               <button
@@ -361,6 +366,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
       </div>
+      )}
     </Modal>
   );
 };

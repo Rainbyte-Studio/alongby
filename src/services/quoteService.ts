@@ -215,7 +215,7 @@ export const quoteService = {
         input.quoteType === 'standard' ? 'quote_submitted' : 'alternative_proposal_submitted',
         input.quoteType === 'standard' ? 'Quote submitted' : 'Alternative proposal submitted',
         quoteDesc,
-        { quoteId: quote.id, quoteType: input.quoteType, amountMinor: input.amountMinor }
+        { quoteId: quote.id, opportunityId: input.opportunityId, quoteType: input.quoteType, amountMinor: input.amountMinor }
       );
     } catch (e: any) {
       console.error('[quoteService] Error in logActivity:', e.message);

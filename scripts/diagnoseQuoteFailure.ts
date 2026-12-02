@@ -1,3 +1,4 @@
+import { DEMO_PASSWORD, AUTH_EMULATOR_URL, FIRESTORE_EMULATOR } from './emulatorGuard';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import {
   collection,
@@ -12,8 +13,8 @@ import { opportunityService } from '../src/services/opportunityService';
 import { quoteService } from '../src/services/quoteService';
 
 const CREDENTIALS = {
-  admin: { email: 'demo.admin@alongby.example', pass: 'alongby123' },
-  professional: { email: 'demo.professional@alongby.example', pass: 'alongby123' },
+  admin: { email: 'demo.admin@alongby.example', pass: DEMO_PASSWORD },
+  professional: { email: 'demo.professional@alongby.example', pass: DEMO_PASSWORD },
 };
 
 async function runTest() {
