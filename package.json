@@ -13,7 +13,8 @@
     "verify:demo": "tsx scripts/verifyDemoAccounts.ts",
     "emulators": "npm --prefix functions run build && npx -y firebase-tools@15 emulators:start --project demo-alongby",
     "test:rules": "npx -y firebase-tools@15 emulators:exec --only firestore --project demo-alongby-rules \"vitest run tests/rules\"",
-    "test:functions": "npm --prefix functions run build && npx -y firebase-tools@15 emulators:exec --only auth,firestore,functions --project demo-alongby-fn \"vitest run tests/functions --testTimeout=60000 --hookTimeout=60000\""
+    "test:functions": "npm --prefix functions run build && npx -y firebase-tools@15 emulators:exec --only auth,firestore,functions --project demo-alongby-fn \"vitest run tests/functions --testTimeout=60000 --hookTimeout=60000\"",
+    "test:domain": "vitest run tests/domain"
   },
   "dependencies": {
     "@fontsource/lobster": "^5.3.0",

@@ -107,7 +107,7 @@ export async function initializeProposal(caller: Caller, data: any): Promise<Pro
       actorName,
       eventType: 'proposal_created',
       title: 'Final commercial proposal formulated',
-      description: `Proposal v1 compiled with total value of ${(p.commercialTerms.totalAmountMinor / 100).toLocaleString()} ${p.commercialTerms.currency}. Two-stage staged payment terms ready for review.`,
+      description: `Proposal v1 compiled with total value of ${(p.commercialTerms.totalAmountMinor / 100).toLocaleString()} ${p.commercialTerms.currency}. Two-phase payment terms ready for review.`,
       metadata: { proposalId: p.id, version: 1, totalMinor: p.commercialTerms.totalAmountMinor },
       nowIso,
     });

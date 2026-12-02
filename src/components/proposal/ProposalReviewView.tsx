@@ -26,6 +26,7 @@ import {
   User,
   Building,
 } from 'lucide-react';
+import { formatMinor } from '../../domain/commercialPolicy';
 
 interface ProposalReviewViewProps {
   proposal: Proposal;
@@ -90,6 +91,7 @@ export const ProposalReviewView: React.FC<ProposalReviewViewProps> = ({
     (isProfessional && !professionalAccepted) ||
     isAdmin;
 
+  const fee = proposal.commercialTerms.platformFee;
   const totalFormatted = `${(proposal.commercialTerms.totalAmountMinor / 100).toLocaleString(
     'en-US',
     {
@@ -277,26 +279,36 @@ export const ProposalReviewView: React.FC<ProposalReviewViewProps> = ({
 
           <div className="p-4 rounded-[var(--radius-button)] bg-[var(--color-surface-secondary)] min-w-0">
             <span className="text-xs font-medium text-[var(--color-text-secondary)] block">
-              Phase 1 Kickoff Deposit
+              Phase 1 Payment
             </span>
             <span className="text-xl sm:text-2xl font-bold font-sans tabular-nums text-[var(--color-text-primary)] mt-1 block break-words">
               {phase1Formatted}
             </span>
             <span className="text-xs text-[var(--color-text-secondary)] mt-0.5 block tabular-nums">
-              {proposal.commercialTerms.phase1Percentage ?? 50}% due after contract signing to activate delivery
+              {proposal.commercialTerms.phase1Percentage ?? 50}% paid before Phase 1 starts
             </span>
+            {fee && fee.payer === 'professional' && fee.percentage > 0 && (
+              <span className="text-xs text-[var(--color-text-muted)] mt-0.5 block tabular-nums">
+                Specialist receives {formatMinor(fee.phase1ProfessionalReceivesMinor, proposal.commercialTerms.currency)} after the {fee.percentage}% platform fee
+              </span>
+            )}
           </div>
 
           <div className="p-4 rounded-[var(--radius-button)] bg-[var(--color-surface-secondary)] min-w-0">
             <span className="text-xs font-medium text-[var(--color-text-secondary)] block">
-              Phase 2 Completion Payment
+              Phase 2 Payment
             </span>
             <span className="text-xl sm:text-2xl font-bold font-sans tabular-nums text-[var(--color-text-primary)] mt-1 block break-words">
               {phase2Formatted}
             </span>
             <span className="text-xs text-[var(--color-text-secondary)] mt-0.5 block tabular-nums">
-              {proposal.commercialTerms.phase2Percentage ?? 50}% due upon final deliverable review
+              {proposal.commercialTerms.phase2Percentage ?? 50}% paid before Phase 2 starts
             </span>
+            {fee && fee.payer === 'professional' && fee.percentage > 0 && (
+              <span className="text-xs text-[var(--color-text-muted)] mt-0.5 block tabular-nums">
+                Specialist receives {formatMinor(fee.phase2ProfessionalReceivesMinor, proposal.commercialTerms.currency)} after the {fee.percentage}% platform fee
+              </span>
+            )}
           </div>
 
           <div className="p-4 rounded-[var(--radius-button)] bg-[var(--color-surface-secondary)] min-w-0">

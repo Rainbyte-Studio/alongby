@@ -758,6 +758,25 @@ export interface ProposalCommercialTerms {
   proposedStartDate: string;
   estimatedDurationDays: number;
   estimatedCompletionDate: string;
+  /**
+   * Platform fee captured when the proposal version is created and frozen with it.
+   * Absent on proposals created before the Phase 4 commercial policy (2026-12).
+   */
+  platformFee?: {
+    payer: 'professional' | 'client';
+    percentage: number;
+    phase1FeeMinor: number;
+    phase2FeeMinor: number;
+    totalFeeMinor: number;
+    phase1ClientPaysMinor: number;
+    phase2ClientPaysMinor: number;
+    phase1ProfessionalReceivesMinor: number;
+    phase2ProfessionalReceivesMinor: number;
+  };
+  /** Business days the client has to inspect each delivered phase. */
+  inspectionBusinessDays?: number;
+  /** Payment provider named in this proposal's terms (e.g. 'Stripe'). */
+  paymentProvider?: string;
 }
 
 export interface PartyAcceptance {

@@ -209,6 +209,8 @@ describe('proposal workflow', () => {
     expect(proposal.id).toBe(`prop_${P}_v1`);
     expect(proposal.commercialTerms.totalAmountMinor).toBe(300000);
     expect(proposal.commercialTerms.phase1AmountMinor + proposal.commercialTerms.phase2AmountMinor).toBe(300000);
+    expect(proposal.commercialTerms.platformFee.payer).toBe('professional');
+    expect(proposal.commercialTerms.paymentProvider).toBe('Stripe');
     expect((await adminDb.doc(`projects/${P}`).get()).get('status')).toBe('proposal_pending');
 
     // Idempotent
@@ -267,6 +269,9 @@ describe('proposal workflow', () => {
     expect(contract.proposalSnapshot.commercialTerms.totalAmountMinor).toBe(280000);
     expect(contract.clientSnapshot.email).toBe(USERS.client.email);
     expect(contract.documentFingerprint).toMatch(/^[0-9a-f]{64}$/);
+    const paymentsSection = contract.legalSections.find((s: any) => s.id === 'commercial_and_staged_payments').content;
+    expect(paymentsSection).toContain('Stripe');
+    expect(paymentsSection).not.toMatch(/held funds/i);
     expect((await adminDb.doc(`projects/${P}`).get()).get('status')).toBe('awaiting_signatures');
 
     // generateContract is idempotent

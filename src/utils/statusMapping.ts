@@ -5,6 +5,7 @@ import {
   ProjectState,
 } from '../types';
 import { BadgeVariant } from '../components/ui/Badge';
+import { PAYMENT_COLLECTION_NOTICE } from '../domain/commercialPolicy';
 
 export interface ClientProjectStatusDisplay {
   label: string;
@@ -182,7 +183,7 @@ export function getClientProjectStatusDisplay(
         badgeVariant: 'warning',
         headline: 'Agreement Signed — Awaiting Phase 1 Deposit Confirmation',
         description:
-          'Both parties have signed the service agreement. Project delivery begins only after the Phase 1 deposit stage is confirmed.',
+          `Both parties have signed the service agreement. Project delivery begins only after the Phase 1 payment is confirmed. ${PAYMENT_COLLECTION_NOTICE}`.trim(),
         actionLabel: 'View Agreement',
       };
 
