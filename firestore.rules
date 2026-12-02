@@ -10,9 +10,9 @@ rules_version = '2';
 //   There is no email-based exception.
 // - Participants may only perform the specific state transitions the app needs, with
 //   field allowlists. Agreed commercial terms and signed contract content are immutable.
-// - Multi-document workflows still run client-side; these rules validate each write
-//   against the authoritative documents it depends on. Moving these workflows to
-//   trusted server code (Cloud Functions) is Phase 3.
+// - Selection, proposals, contracts, signatures and quote submission run only in
+//   trusted server code (Cloud Functions, see functions/), which uses the Admin SDK
+//   and is not subject to these rules. Clients cannot write those documents.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -191,85 +191,16 @@ service cloud.firestore {
         !request.resource.data.keys().hasAny(protectedProjectFields().removeAll(['clientId']))
       );
 
+      // Clients may only edit or submit their own draft. Every later transition
+      // (selection, proposal, contract, signatures) is performed by Cloud Functions.
       allow update: if isAdmin() || (
         isAuthenticated() &&
-        request.resource.data.clientId == resource.data.clientId && (
-          ownerEditsDraft() ||
-          ownerSelectsProfessional() ||
-          participantPublishesProposal() ||
-          participantMarksProposalAccepted() ||
-          participantAttachesContract() ||
-          participantMarksContractSigned()
-        )
+        request.resource.data.clientId == resource.data.clientId &&
+        resource.data.clientId == uid() &&
+        resource.data.status == 'draft' &&
+        request.resource.data.status in ['draft', 'submitted'] &&
+        !changedKeys().hasAny(protectedProjectFields())
       );
-
-      // A. Client edits or submits their own draft.
-      function ownerEditsDraft() {
-        return resource.data.clientId == uid() &&
-          resource.data.status == 'draft' &&
-          request.resource.data.status in ['draft', 'submitted'] &&
-          !changedKeys().hasAny(protectedProjectFields());
-      }
-
-      // B. Client selects a professional from the published shortlist.
-      //    The selection record must already exist and match.
-      function ownerSelectsProfessional() {
-        let selectionPath = /databases/$(database)/documents/projects/$(projectId)/selection/current;
-        return resource.data.clientId == uid() &&
-          resource.data.status == 'shortlist_ready' &&
-          request.resource.data.status == 'professional_selected' &&
-          onlyChanges(['status', 'selectedProfessionalId', 'selectedQuoteId', 'selectedShortlistId', 'selectedAt', 'updatedAt']) &&
-          exists(selectionPath) &&
-          get(selectionPath).data.professionalId == request.resource.data.selectedProfessionalId &&
-          get(selectionPath).data.quoteId == request.resource.data.selectedQuoteId;
-      }
-
-      function isParticipantOfResource() {
-        return resource.data.clientId == uid() ||
-          resource.data.get('selectedProfessionalId', null) == uid();
-      }
-
-      // C. Proposal v1 created, or a revised version published.
-      function participantPublishesProposal() {
-        let proposalPath = /databases/$(database)/documents/proposals/$(request.resource.data.currentProposalId);
-        return isParticipantOfResource() &&
-          resource.data.status in ['professional_selected', 'proposal_pending'] &&
-          request.resource.data.status == 'proposal_pending' &&
-          onlyChanges(['status', 'currentProposalId', 'updatedAt']) &&
-          exists(proposalPath) &&
-          get(proposalPath).data.projectId == projectId &&
-          get(proposalPath).data.status == 'pending_review';
-      }
-
-      // D. Both parties accepted the current proposal.
-      function participantMarksProposalAccepted() {
-        return isParticipantOfResource() &&
-          resource.data.status == 'proposal_pending' &&
-          request.resource.data.status == 'proposal_accepted' &&
-          onlyChanges(['status', 'updatedAt']) &&
-          get(/databases/$(database)/documents/proposals/$(resource.data.currentProposalId)).data.status == 'accepted';
-      }
-
-      // E. Contract generated from the accepted proposal.
-      function participantAttachesContract() {
-        let contractPath = /databases/$(database)/documents/contracts/$(request.resource.data.currentContractId);
-        return isParticipantOfResource() &&
-          resource.data.status in ['proposal_accepted', 'contract_pending'] &&
-          request.resource.data.status == 'awaiting_signatures' &&
-          onlyChanges(['status', 'currentContractId', 'updatedAt']) &&
-          exists(contractPath) &&
-          get(contractPath).data.projectId == projectId &&
-          get(contractPath).data.proposalId == resource.data.currentProposalId;
-      }
-
-      // F. Contract fully signed: the project waits for the deposit.
-      function participantMarksContractSigned() {
-        return isParticipantOfResource() &&
-          resource.data.status == 'awaiting_signatures' &&
-          request.resource.data.status == 'awaiting_deposit' &&
-          onlyChanges(['status', 'updatedAt']) &&
-          get(/databases/$(database)/documents/contracts/$(resource.data.currentContractId)).data.status == 'fully_signed';
-      }
 
       // Delete: admin, or the owning client while the project is a draft.
       allow delete: if isAdmin() || (
@@ -313,19 +244,11 @@ service cloud.firestore {
         allow read: if isAdmin();
         allow create, delete: if isAdmin();
         allow update: if isAdmin() || (
-          // Matched professional records their own response.
+          // Matched professional records that they passed.
           isAuthenticated() &&
           resource.data.professionalId == uid() &&
-          request.resource.data.professionalId == resource.data.professionalId &&
-          request.resource.data.matchScore == resource.data.matchScore &&
-          request.resource.data.status in ['responded', 'passed']
-        ) || (
-          // Client marks selection outcome after choosing a professional.
-          isProjectClient(projectId) &&
-          projectData(projectId).status == 'professional_selected' &&
           onlyChanges(['status', 'updatedAt']) &&
-          request.resource.data.status ==
-            (resource.data.professionalId == projectData(projectId).selectedProfessionalId ? 'selected' : 'not_selected')
+          request.resource.data.status == 'passed'
         );
       }
 
@@ -334,42 +257,16 @@ service cloud.firestore {
         allow read, write: if isAdmin();
       }
 
-      // Client-safe published shortlist — written by admins; the client may only
-      // record which professional they selected.
+      // Client-safe published shortlist — written by admins only.
       match /publishedShortlist/{snapshotId} {
         allow read: if isAdmin() || isProjectClient(projectId);
-        allow create, delete: if isAdmin();
-        allow update: if isAdmin() || (
-          isProjectClient(projectId) &&
-          projectData(projectId).status == 'professional_selected' &&
-          onlyChanges(['status', 'selectedProfessionalId', 'selectedAt']) &&
-          request.resource.data.status == 'selection_made' &&
-          request.resource.data.selectedProfessionalId == projectData(projectId).selectedProfessionalId
-        );
+        allow write: if isAdmin();
       }
 
-      // Immutable selection record. Its commercial snapshot must match the
-      // professional's submitted quote for this project.
+      // Immutable selection record, written by Cloud Functions.
       match /selection/{selectionId} {
         allow read: if isAdmin() || isProjectParticipant(projectId);
-        allow create: if isAdmin() || (
-          isProjectClient(projectId) &&
-          projectData(projectId).status == 'shortlist_ready' &&
-          request.resource.data.projectId == projectId &&
-          request.resource.data.selectedBy == uid() &&
-          validSelectionQuote()
-        );
-        allow update, delete: if isAdmin();
-
-        function validSelectionQuote() {
-          let quotePath = /databases/$(database)/documents/quotes/$(request.resource.data.quoteId);
-          let quote = get(quotePath).data;
-          return exists(quotePath) &&
-            quote.projectId == projectId &&
-            quote.professionalId == request.resource.data.professionalId &&
-            quote.amountMinor == request.resource.data.selectionSnapshot.amountMinor &&
-            quote.currency == request.resource.data.selectionSnapshot.currency;
-        }
+        allow write: if isAdmin();
       }
     }
 
@@ -383,28 +280,16 @@ service cloud.firestore {
 
       allow create: if isAdmin();
 
+      // Professionals may mark their own opportunity as viewed or passed.
+      // Quotes and alternative proposals are submitted through Cloud Functions.
       allow update: if isAdmin() || (
-        // Professional views or responds to their own opportunity.
         isAuthenticated() &&
         resource.data.professionalId == uid() &&
-        request.resource.data.professionalId == resource.data.professionalId &&
-        request.resource.data.projectId == resource.data.projectId &&
-        (!('matchId' in resource.data) || request.resource.data.matchId == resource.data.matchId) &&
-        (!('projectSnapshotId' in resource.data) || request.resource.data.projectSnapshotId == resource.data.projectSnapshotId) &&
-        (!('createdBy' in resource.data) || request.resource.data.createdBy == resource.data.createdBy) &&
-        request.resource.data.expiresAt == resource.data.expiresAt &&
+        !changedKeys().hasAny(['professionalId', 'projectId', 'matchId', 'projectSnapshotId', 'projectSnapshot', 'createdBy', 'expiresAt', 'quoteId']) &&
         (
           (resource.data.status == 'pending' && request.resource.data.status == 'viewed') ||
-          (resource.data.status in ['pending', 'viewed'] &&
-           request.resource.data.status in ['interested', 'alternative_proposal', 'passed'])
+          (resource.data.status in ['pending', 'viewed'] && request.resource.data.status == 'passed')
         )
-      ) || (
-        // Client marks selection outcome after choosing a professional.
-        isProjectClient(resource.data.projectId) &&
-        projectData(resource.data.projectId).status == 'professional_selected' &&
-        onlyChanges(['status', 'updatedAt']) &&
-        request.resource.data.status ==
-          (resource.data.professionalId == projectData(resource.data.projectId).selectedProfessionalId ? 'selected' : 'not_selected')
       );
 
       allow delete: if isAdmin();
@@ -418,26 +303,8 @@ service cloud.firestore {
         resource.data.professionalId == uid() || isAdmin()
       );
 
-      // Professional quote bound to their own open opportunity for the same project.
-      allow create: if isAdmin() || (
-        isAuthenticated() &&
-        request.resource.data.professionalId == uid() &&
-        request.resource.data.status == 'submitted' &&
-        request.resource.data.opportunityId is string &&
-        exists(/databases/$(database)/documents/opportunities/$(request.resource.data.opportunityId)) &&
-        get(/databases/$(database)/documents/opportunities/$(request.resource.data.opportunityId)).data.professionalId == uid() &&
-        get(/databases/$(database)/documents/opportunities/$(request.resource.data.opportunityId)).data.projectId == request.resource.data.projectId &&
-        get(/databases/$(database)/documents/opportunities/$(request.resource.data.opportunityId)).data.status in ['pending', 'viewed']
-      );
-
-      allow update: if isAdmin() || (
-        // Client marks selection outcome after choosing a professional.
-        isProjectClient(resource.data.projectId) &&
-        projectData(resource.data.projectId).status == 'professional_selected' &&
-        onlyChanges(['status', 'updatedAt']) &&
-        request.resource.data.status ==
-          (resource.data.professionalId == projectData(resource.data.projectId).selectedProfessionalId ? 'selected' : 'not_selected')
-      );
+      // Created and updated by Cloud Functions (submitQuote, selectProfessional).
+      allow create, update: if isAdmin();
 
       allow delete: if false;
     }
@@ -486,78 +353,8 @@ service cloud.firestore {
         resource.data.clientId == uid() || resource.data.professionalId == uid()
       ));
 
-      allow create: if isAdmin() || (
-        isAuthenticated() &&
-        (request.resource.data.clientId == uid() || request.resource.data.professionalId == uid()) &&
-        validNewProposal()
-      );
-
-      function validNewProposal() {
-        let data = request.resource.data;
-        let terms = data.commercialTerms;
-        let project = projectData(data.projectId);
-        return projectExists(data.projectId) &&
-          project.clientId == data.clientId &&
-          project.get('selectedProfessionalId', null) == data.professionalId &&
-          data.status == 'pending_review' &&
-          data.get('clientAcceptance', null) == null &&
-          data.get('professionalAcceptance', null) == null &&
-          data.version is int && data.version >= 1 &&
-          proposalId == 'prop_' + data.projectId + '_v' + string(data.version) &&
-          terms.phase1AmountMinor is int && terms.phase2AmountMinor is int &&
-          terms.phase1AmountMinor > 0 && terms.phase2AmountMinor > 0 &&
-          terms.phase1AmountMinor + terms.phase2AmountMinor == terms.totalAmountMinor &&
-          (data.version == 1 ? matchesSelection(data) : supersedesPrevious(data));
-      }
-
-      // Version 1 must carry exactly the selected quote amount.
-      function matchesSelection(data) {
-        let selection = get(/databases/$(database)/documents/projects/$(data.projectId)/selection/current).data;
-        return selection.professionalId == data.professionalId &&
-          selection.selectionSnapshot.amountMinor == data.commercialTerms.totalAmountMinor;
-      }
-
-      // Later versions require the previous version to have been superseded by this one.
-      function supersedesPrevious(data) {
-        let previous = get(/databases/$(database)/documents/proposals/$('prop_' + data.projectId + '_v' + string(data.version - 1))).data;
-        return previous.status == 'superseded' &&
-          previous.supersededByProposalId == proposalId;
-      }
-
-      // Participants may record their own acceptance, request changes, or mark the
-      // proposal superseded. Commercial content can never be edited in place, and an
-      // accepted or superseded proposal is frozen.
-      allow update: if isAdmin() || (
-        isAuthenticated() &&
-        (resource.data.clientId == uid() || resource.data.professionalId == uid()) &&
-        resource.data.status in ['pending_review', 'changes_requested'] &&
-        onlyChanges(['status', 'clientAcceptance', 'professionalAcceptance', 'changeRequests', 'acceptedAt', 'supersededByProposalId', 'updatedAt']) &&
-        acceptanceChangeAllowed('clientAcceptance', resource.data.clientId) &&
-        acceptanceChangeAllowed('professionalAcceptance', resource.data.professionalId) &&
-        request.resource.data.get('changeRequests', []).size() >= resource.data.get('changeRequests', []).size() &&
-        proposalStatusChangeAllowed()
-      );
-
-      // A party's acceptance may only be set by that party, or cleared when changes are requested.
-      function acceptanceChangeAllowed(field, partyId) {
-        return !(field in changedKeys()) ||
-          request.resource.data.get(field, null) == null ||
-          (uid() == partyId &&
-           request.resource.data.get(field, {}).get('accepted', false) == true &&
-           request.resource.data.get(field, {}).get('acceptedBy', null) == uid());
-      }
-
-      function proposalStatusChangeAllowed() {
-        let next = request.resource.data.status;
-        return next == resource.data.status ||
-          (next == 'changes_requested' &&
-            request.resource.data.get('clientAcceptance', null) == null &&
-            request.resource.data.get('professionalAcceptance', null) == null) ||
-          (next == 'accepted' &&
-            request.resource.data.get('clientAcceptance', {}).get('accepted', false) == true &&
-            request.resource.data.get('professionalAcceptance', {}).get('accepted', false) == true) ||
-          (next == 'superseded' && request.resource.data.get('supersededByProposalId', null) is string);
-      }
+      // Created, revised and accepted only through Cloud Functions.
+      allow create, update: if isAdmin();
 
       allow delete: if isAdmin();
     }
@@ -570,61 +367,8 @@ service cloud.firestore {
         resource.data.clientId == uid() || resource.data.professionalId == uid()
       ));
 
-      allow create: if isAdmin() || (
-        isAuthenticated() &&
-        (request.resource.data.clientId == uid() || request.resource.data.professionalId == uid()) &&
-        validNewContract()
-      );
-
-      // A contract can only be generated from the accepted proposal, with its exact
-      // commercial terms and two unsigned signers (client first, professional second).
-      function validNewContract() {
-        let data = request.resource.data;
-        let proposal = get(/databases/$(database)/documents/proposals/$(data.proposalId)).data;
-        let signers = data.eSignature.signers;
-        return contractId == 'cont_' + data.projectId + '_v1' &&
-          proposal.status == 'accepted' &&
-          proposal.projectId == data.projectId &&
-          proposal.clientId == data.clientId &&
-          proposal.professionalId == data.professionalId &&
-          data.proposalSnapshot.commercialTerms == proposal.commercialTerms &&
-          data.status == 'awaiting_signatures' &&
-          signers.size() == 2 &&
-          signers[0].userId == data.clientId && signers[0].status == 'pending' &&
-          signers[1].userId == data.professionalId && signers[1].status == 'pending';
-      }
-
-      // Each party may only add their own signature. Contract content, parties,
-      // signer list and existing audit entries cannot change.
-      allow update: if isAdmin() || (
-        isAuthenticated() &&
-        (resource.data.clientId == uid() || resource.data.professionalId == uid()) &&
-        resource.data.status in ['awaiting_signatures', 'partially_signed'] &&
-        onlyChanges(['status', 'eSignature', 'fullySignedAt', 'updatedAt']) &&
-        request.resource.data.eSignature.diff(resource.data.eSignature).affectedKeys()
-          .hasOnly(['status', 'signers', 'completedAt', 'auditLog']) &&
-        request.resource.data.eSignature.signers.size() == 2 &&
-        signerChangeAllowed(0) &&
-        signerChangeAllowed(1) &&
-        request.resource.data.eSignature.auditLog.size() == resource.data.eSignature.auditLog.size() + 1 &&
-        contractStatusMatchesSigners()
-      );
-
-      function signerChangeAllowed(i) {
-        let before = resource.data.eSignature.signers[i];
-        let after = request.resource.data.eSignature.signers[i];
-        return after.userId == before.userId &&
-          after.role == before.role &&
-          (after == before ||
-            (before.userId == uid() && before.status != 'signed' && after.status == 'signed'));
-      }
-
-      function contractStatusMatchesSigners() {
-        let signers = request.resource.data.eSignature.signers;
-        let allSigned = signers[0].status == 'signed' && signers[1].status == 'signed';
-        return (allSigned && request.resource.data.status == 'fully_signed') ||
-          (!allSigned && request.resource.data.status == 'partially_signed');
-      }
+      // Generated and signed only through Cloud Functions.
+      allow create, update: if isAdmin();
 
       // Contracts are legal records — never deleted.
       allow delete: if false;

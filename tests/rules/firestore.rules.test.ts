@@ -240,220 +240,109 @@ describe('project lifecycle', () => {
     await assertSucceeds(updateDoc(doc(db, 'projects', P), { status: 'submitted' }));
   });
 
-  it('blocks a client from skipping straight to awaiting_deposit', async () => {
-    await seedSelectedProject('professional_selected');
+  it('blocks every client-side transition after submission', async () => {
+    await seedSelectedProject('shortlist_ready');
+    await seed(async (db) => setDoc(doc(db, 'projects', P, 'selection', 'current'), selectionRecord()));
+    const client = asUser(CLIENT);
+    await assertFails(
+      updateDoc(doc(client, 'projects', P), { status: 'professional_selected', selectedProfessionalId: PRO, selectedQuoteId: 'quote_pro' })
+    );
+    await assertFails(updateDoc(doc(client, 'projects', P), { title: 'Changed after submit' }));
+  });
+
+  it('blocks clients and professionals from moving to awaiting_deposit, even after signing', async () => {
+    await seedSelectedProject('awaiting_signatures');
+    await seed(async (db) => updateDoc(doc(db, 'projects', P), { currentContractId: `cont_${P}_v1` }));
+    await seedContract([signer(CLIENT, 'client', 'signed'), signer(PRO, 'professional', 'signed')], 'fully_signed');
     await assertFails(updateDoc(doc(asUser(CLIENT), 'projects', P), { status: 'awaiting_deposit' }));
     await assertFails(updateDoc(doc(asUser(PRO), 'projects', P), { status: 'awaiting_deposit' }));
   });
-
-  it('blocks editing a submitted project in place', async () => {
-    await seedSelectedProject();
-    await assertFails(updateDoc(doc(asUser(CLIENT), 'projects', P), { selectedProfessionalId: STRANGER }));
-    await assertFails(updateDoc(doc(asUser(PRO), 'projects', P), { title: 'Changed by pro' }));
-  });
-
-  it('allows awaiting_deposit only after the contract is fully signed', async () => {
-    await seedSelectedProject('awaiting_signatures');
-    await seed(async (db) => updateDoc(doc(db, 'projects', P), { currentContractId: `cont_${P}_v1` }));
-    await seedContract();
-    await assertFails(updateDoc(doc(asUser(CLIENT), 'projects', P), { status: 'awaiting_deposit' }));
-
-    await seed(async (db) => updateDoc(doc(db, 'contracts', `cont_${P}_v1`), { status: 'fully_signed' }));
-    await assertSucceeds(updateDoc(doc(asUser(CLIENT), 'projects', P), { status: 'awaiting_deposit' }));
-  });
 });
 
-describe('professional selection', () => {
-  it('rejects a selection whose amount differs from the quote', async () => {
+describe('server-only workflows', () => {
+  it('blocks clients from writing the selection record, even with the correct amount', async () => {
     await seedBase();
-    await assertFails(
-      setDoc(
-        doc(asUser(CLIENT), 'projects', P, 'selection', 'current'),
-        selectionRecord({ selectionSnapshot: { amountMinor: 1000, currency: 'EUR' } })
-      )
-    );
-  });
-
-  it('rejects a selection written by anyone other than the client', async () => {
-    await seedBase();
+    await assertFails(setDoc(doc(asUser(CLIENT), 'projects', P, 'selection', 'current'), selectionRecord()));
     await assertFails(setDoc(doc(asUser(STRANGER), 'projects', P, 'selection', 'current'), selectionRecord({ selectedBy: STRANGER })));
-    await assertFails(setDoc(doc(asUser(PRO), 'projects', P, 'selection', 'current'), selectionRecord({ selectedBy: PRO })));
   });
 
-  it('accepts a matching selection and the follow-up project transition', async () => {
-    await seedBase();
-    const db = asUser(CLIENT);
-    await assertSucceeds(setDoc(doc(db, 'projects', P, 'selection', 'current'), selectionRecord()));
-    await assertSucceeds(
-      updateDoc(doc(db, 'projects', P), {
-        status: 'professional_selected',
-        selectedProfessionalId: PRO,
-        selectedQuoteId: 'quote_pro',
-        selectedShortlistId: 'sl_1',
-        selectedAt: '2026-12-02T00:00:00.000Z',
-        updatedAt: '2026-12-02T00:00:00.000Z',
-      })
-    );
-  });
-
-  it('prevents changing the selection afterwards', async () => {
-    await seedSelectedProject('professional_selected');
-    await assertFails(
-      updateDoc(doc(asUser(CLIENT), 'projects', P, 'selection', 'current'), { 'selectionSnapshot.amountMinor': 1 })
-    );
-  });
-
-  it('prevents the client from editing published shortlist candidates', async () => {
+  it('blocks clients from editing the published shortlist', async () => {
     await seedBase();
     await assertFails(
       updateDoc(doc(asUser(CLIENT), 'projects', P, 'publishedShortlist', 'current'), {
         candidates: [{ professionalId: PRO, quote: { id: 'quote_pro', amountMinor: 1 } }],
       })
     );
+    await assertFails(
+      updateDoc(doc(asUser(CLIENT), 'projects', P, 'publishedShortlist', 'current'), { status: 'selection_made' })
+    );
   });
 
-  it('lets the client mark quote and opportunity outcomes consistently with the selection', async () => {
+  it('blocks clients from changing quote, opportunity or match outcomes', async () => {
     await seedSelectedProject('professional_selected');
     const db = asUser(CLIENT);
-    await assertSucceeds(updateDoc(doc(db, 'quotes', 'quote_pro'), { status: 'selected', updatedAt: 'x' }));
-    await assertFails(updateDoc(doc(db, 'quotes', 'quote_pro'), { amountMinor: 1 }));
-    await assertSucceeds(updateDoc(doc(db, 'opportunities', 'opp_pro2'), { status: 'not_selected', updatedAt: 'x' }));
-    await assertFails(updateDoc(doc(db, 'opportunities', 'opp_pro2'), { status: 'selected', updatedAt: 'x' }));
+    await assertFails(updateDoc(doc(db, 'quotes', 'quote_pro'), { status: 'selected', updatedAt: 'x' }));
+    await assertFails(updateDoc(doc(db, 'opportunities', 'opp_pro2'), { status: 'not_selected', updatedAt: 'x' }));
+    await assertFails(setDoc(doc(db, 'projects', P, 'matches', 'm1'), { professionalId: PRO, matchScore: 99 }));
   });
 
-  it('prevents clients from creating match candidates', async () => {
+  it('blocks professionals from creating quotes directly', async () => {
     await seedBase();
-    await assertFails(setDoc(doc(asUser(CLIENT), 'projects', P, 'matches', 'm1'), { professionalId: PRO, matchScore: 99 }));
-  });
-});
-
-describe('proposals', () => {
-  it('blocks editing commercial terms in place', async () => {
-    await seedSelectedProject();
+    await seed(async (db) => updateDoc(doc(db, 'opportunities', 'opp_pro'), { status: 'viewed' }));
     await assertFails(
-      updateDoc(doc(asUser(CLIENT), 'proposals', `prop_${P}_v1`), {
-        commercialTerms: { ...commercialTerms, totalAmountMinor: 1, phase1AmountMinor: 0, phase2AmountMinor: 1 },
+      setDoc(doc(asUser(PRO), 'quotes', 'q_direct'), {
+        projectId: P,
+        professionalId: PRO,
+        opportunityId: 'opp_pro',
+        amountMinor: 100000,
+        currency: 'EUR',
+        status: 'submitted',
       })
+    );
+  });
+
+  it('lets professionals only mark their own opportunity viewed or passed', async () => {
+    await seedBase();
+    await seed(async (db) => updateDoc(doc(db, 'opportunities', 'opp_pro'), { status: 'pending' }));
+    const pro = asUser(PRO);
+    await assertFails(updateDoc(doc(pro, 'opportunities', 'opp_pro'), { status: 'interested' }));
+    await assertFails(updateDoc(doc(pro, 'opportunities', 'opp_pro'), { status: 'viewed', expiresAt: '2100-01-01T00:00:00.000Z' }));
+    await assertSucceeds(updateDoc(doc(pro, 'opportunities', 'opp_pro'), { status: 'viewed', viewedAt: 'now' }));
+    await assertSucceeds(updateDoc(doc(pro, 'opportunities', 'opp_pro'), { status: 'passed', passReason: 'capacity' }));
+    await assertFails(updateDoc(doc(asUser(PRO_2), 'opportunities', 'opp_pro'), { status: 'passed' }));
+  });
+
+  it('blocks participants from creating or editing proposals', async () => {
+    await seedSelectedProject();
+    const acceptance = (uid: string) => ({ accepted: true, acceptedBy: uid, acceptedAt: 'now' });
+    await assertFails(
+      updateDoc(doc(asUser(CLIENT), 'proposals', `prop_${P}_v1`), { clientAcceptance: acceptance(CLIENT) })
     );
     await assertFails(
       updateDoc(doc(asUser(PRO), 'proposals', `prop_${P}_v1`), { 'commercialTerms.totalAmountMinor': 999999 })
     );
-  });
-
-  it('lets each party accept only for themselves', async () => {
-    await seedSelectedProject();
-    const acceptance = (uid: string) => ({ accepted: true, acceptedBy: uid, acceptedAt: 'now' });
     await assertFails(
-      updateDoc(doc(asUser(CLIENT), 'proposals', `prop_${P}_v1`), { professionalAcceptance: acceptance(CLIENT) })
-    );
-    await assertSucceeds(
-      updateDoc(doc(asUser(CLIENT), 'proposals', `prop_${P}_v1`), { clientAcceptance: acceptance(CLIENT) })
-    );
-    await assertFails(
-      updateDoc(doc(asUser(CLIENT), 'proposals', `prop_${P}_v1`), { status: 'accepted' })
-    );
-    await assertSucceeds(
-      updateDoc(doc(asUser(PRO), 'proposals', `prop_${P}_v1`), {
-        professionalAcceptance: acceptance(PRO),
-        status: 'accepted',
-        acceptedAt: 'now',
+      setDoc(doc(asUser(PRO), 'proposals', `prop_${P}_v2`), {
+        projectId: P, clientId: CLIENT, professionalId: PRO, version: 2, status: 'pending_review', commercialTerms,
       })
     );
   });
 
-  it('freezes an accepted proposal', async () => {
-    await seedSelectedProject();
-    await seed(async (db) => updateDoc(doc(db, 'proposals', `prop_${P}_v1`), { status: 'accepted' }));
-    await assertFails(
-      updateDoc(doc(asUser(CLIENT), 'proposals', `prop_${P}_v1`), { status: 'changes_requested', clientAcceptance: null, professionalAcceptance: null })
-    );
-  });
-
-  it('requires version 1 to match the selected quote amount', async () => {
-    await seedSelectedProject('professional_selected');
-    await seed(async (db) => {
-      const { deleteDoc } = await import('firebase/firestore');
-      await deleteDoc(doc(db, 'proposals', `prop_${P}_v1`));
-    });
-    const base = {
-      id: `prop_${P}_v1`,
-      projectId: P,
-      clientId: CLIENT,
-      professionalId: PRO,
-      version: 1,
-      status: 'pending_review',
-    };
-    await assertFails(
-      setDoc(doc(asUser(CLIENT), 'proposals', `prop_${P}_v1`), {
-        ...base,
-        commercialTerms: { ...commercialTerms, totalAmountMinor: 1000, phase1AmountMinor: 500, phase2AmountMinor: 500 },
-      })
-    );
-    await assertSucceeds(setDoc(doc(asUser(CLIENT), 'proposals', `prop_${P}_v1`), { ...base, commercialTerms }));
-  });
-
-  it('blocks proposals for projects the user is not part of', async () => {
-    await seedSelectedProject('professional_selected');
-    await assertFails(
-      setDoc(doc(asUser(STRANGER), 'proposals', `prop_${P}_v2`), {
-        projectId: P,
-        clientId: STRANGER,
-        professionalId: PRO,
-        version: 2,
-        status: 'pending_review',
-        commercialTerms,
-      })
-    );
-  });
-});
-
-describe('contracts and signatures', () => {
-  it('blocks one party from signing for the other', async () => {
+  it('blocks participants from creating or signing contracts directly', async () => {
     await seedSelectedProject('awaiting_signatures');
     await seedContract();
     await assertFails(
-      updateDoc(doc(asUser(CLIENT), 'contracts', `cont_${P}_v1`), {
-        status: 'fully_signed',
-        'eSignature.signers': [signer(CLIENT, 'client', 'signed'), signer(PRO, 'professional', 'signed')],
-        'eSignature.auditLog': [{ action: 'created' }, { action: 'signed' }],
-      })
-    );
-  });
-
-  it('lets a party add only their own signature', async () => {
-    await seedSelectedProject('awaiting_signatures');
-    await seedContract();
-    await assertSucceeds(
       updateDoc(doc(asUser(CLIENT), 'contracts', `cont_${P}_v1`), {
         status: 'partially_signed',
         'eSignature.signers': [signer(CLIENT, 'client', 'signed'), signer(PRO, 'professional')],
         'eSignature.auditLog': [{ action: 'created' }, { action: 'client signed' }],
-        updatedAt: 'now',
       })
     );
-  });
-
-  it('only allows fully_signed once both have signed', async () => {
-    await seedSelectedProject('awaiting_signatures');
-    await seedContract([signer(CLIENT, 'client', 'signed'), signer(PRO, 'professional')], 'partially_signed');
-    await assertFails(
-      updateDoc(doc(asUser(CLIENT), 'contracts', `cont_${P}_v1`), { status: 'fully_signed' })
-    );
-    await assertSucceeds(
-      updateDoc(doc(asUser(PRO), 'contracts', `cont_${P}_v1`), {
-        status: 'fully_signed',
-        'eSignature.signers': [signer(CLIENT, 'client', 'signed'), signer(PRO, 'professional', 'signed')],
-        'eSignature.auditLog': [{ action: 'created' }, { action: 'pro signed' }],
-        fullySignedAt: 'now',
-      })
-    );
-  });
-
-  it('blocks editing the contract text', async () => {
-    await seedSelectedProject('awaiting_signatures');
-    await seedContract();
     await assertFails(
       updateDoc(doc(asUser(CLIENT), 'contracts', `cont_${P}_v1`), { legalSections: [{ id: 'fees', content: 'Changed' }] })
+    );
+    await assertFails(
+      setDoc(doc(asUser(CLIENT), 'contracts', `cont_${P}_v2`), { projectId: P, clientId: CLIENT, professionalId: PRO })
     );
   });
 });
