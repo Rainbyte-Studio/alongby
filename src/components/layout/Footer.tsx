@@ -174,7 +174,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
         {/* Bottom Editorial Colophon */}
         <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[var(--color-text-muted)] tabular-nums">
           <p>© {new Date().getFullYear()} Alongby. All rights reserved.</p>
-          <p>Built in Athens by Rainbyte Studio</p>
+          <p>Built in Athens, Greece</p>
         </div>
       </div>
     </footer>
