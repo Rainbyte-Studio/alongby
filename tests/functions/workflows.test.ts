@@ -28,6 +28,7 @@ const USERS = {
   pro: { uid: 'u_pro', email: 'pro@test.alongby' },
   pro2: { uid: 'u_pro2', email: 'pro2@test.alongby' },
   stranger: { uid: 'u_stranger', email: 'stranger@test.alongby' },
+  admin: { uid: 'u_admin', email: 'admin@test.alongby' },
 };
 
 let adminApp: AdminApp;
@@ -134,7 +135,7 @@ beforeAll(async () => {
     await adminDb.doc(`users/${user.uid}`).set({
       id: user.uid,
       email: user.email,
-      role: role.startsWith('pro') ? 'professional' : 'client',
+      role: role === 'admin' ? 'admin' : role.startsWith('pro') ? 'professional' : 'client',
       accountStatus: 'active',
     });
   }
@@ -358,5 +359,60 @@ describe('submitQuote', () => {
     expect(opp.status).toBe('interested');
     expect(opp.quoteId).toBe(quote.id);
     await expectCallError(call('submitQuote', { ...baseQuote, opportunityId: 'opp_open' }), 'failed-precondition');
+  });
+});
+
+describe('AI assistance (rule-based provider in the emulator)', () => {
+  const AI_P = 'proj_ai';
+  beforeAll(async () => {
+    await adminDb.doc(`projects/${AI_P}`).set({
+      id: AI_P,
+      clientId: USERS.client.uid,
+      title: 'Bakery website',
+      status: 'draft',
+      brief: {
+        serviceId: 'websites', projectTypeId: 'business_website', title: 'Bakery website', description: 'Short.',
+        businessName: 'Private Bakery', goals: [], features: [], existingAssets: [],
+        timeline: { preferredStart: 'flexible', desiredCompletion: 'flexible', flexibility: 'flexible' },
+        budget: { budgetType: 'unsure', currency: 'EUR', isIndicative: true }, attachments: [],
+      },
+    });
+    await adminDb.doc(`projects/${AI_P}/matches/m_pro`).set({
+      id: 'm_pro', projectId: AI_P, professionalId: USERS.pro.uid, professionalName: 'Pro One', eligibilityStatus: 'eligible',
+      status: 'candidate', matchScore: 82, matchReasons: ['Strong service match'], availabilityStatus: 'available', minimumBudgetMinor: 50000,
+    });
+    await adminDb.doc(`projects/${AI_P}/matches/m_pro2`).set({
+      id: 'm_pro2', projectId: AI_P, professionalId: USERS.pro2.uid, professionalName: 'Pro Two', eligibilityStatus: 'ineligible',
+      status: 'candidate', matchScore: 95, matchReasons: [], availabilityStatus: 'available', minimumBudgetMinor: 50000,
+    });
+  });
+
+  it('lets the owner check a draft brief and records the result', async () => {
+    await as(USERS.client);
+    const review = await call('reviewBrief', { projectId: AI_P });
+    expect(review.source).toBe('rules');
+    expect(review.fallbackReason).toBe('provider_disabled');
+    expect(review.questions.length).toBeGreaterThan(0);
+    const stored = (await adminDb.doc(`projects/${AI_P}/aiBriefReviews/${review.reviewId}`).get()).data()!;
+    expect(stored.clientId).toBe(USERS.client.uid);
+    expect((await adminDb.doc(`projects/${AI_P}`).get()).get('status')).toBe('draft');
+  });
+
+  it('refuses brief checks for other users', async () => {
+    await as(USERS.stranger);
+    await expectCallError(call('reviewBrief', { projectId: AI_P }), 'permission-denied');
+  });
+
+  it('keeps candidate suggestions admin-only', async () => {
+    await as(USERS.client);
+    await expectCallError(call('suggestCandidates', { projectId: AI_P }), 'permission-denied');
+  });
+
+  it('suggests only eligible, open candidates to admins', async () => {
+    await as(USERS.admin);
+    const result = await call('suggestCandidates', { projectId: AI_P });
+    expect(result.source).toBe('rules');
+    expect(result.suggestions.map((s: any) => s.professionalId)).toEqual([USERS.pro.uid]);
+    expect((await adminDb.doc(`projects/${AI_P}/aiMatchSuggestions/${result.suggestionId}`).get()).exists).toBe(true);
   });
 });

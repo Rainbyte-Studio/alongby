@@ -1,6 +1,8 @@
 import React from 'react';
 import { taxonomyService } from '../../services/taxonomyService';
 import { ProjectBrief } from '../../types';
+import type { BriefReviewResult } from '../../domain/aiAssist';
+import { BriefAssistPanel } from './BriefAssistPanel';
 import { Button } from '../ui/Button';
 import { Alert } from '../ui/Alert';
 import {
@@ -19,6 +21,7 @@ interface StepReviewProps {
   onSubmit: () => void;
   isSubmitting: boolean;
   validationErrors: string[];
+  onCheckBrief?: () => Promise<BriefReviewResult>;
 }
 
 function getStepForError(err: string): { step: number; label: string } | null {
@@ -47,6 +50,7 @@ export const StepReview: React.FC<StepReviewProps> = ({
   onSubmit,
   isSubmitting,
   validationErrors,
+  onCheckBrief,
 }) => {
   const service = taxonomyService.getServiceCategoryById(brief.serviceId);
   const projectType = service?.projectTypes.find((pt) => pt.id === brief.projectTypeId);
@@ -483,6 +487,8 @@ export const StepReview: React.FC<StepReviewProps> = ({
           </div>
         )}
       </div>
+
+      {onCheckBrief && <BriefAssistPanel onCheck={onCheckBrief} onEditSection={onEditSection} />}
 
       {/* Submission Card */}
       <div className="p-6 rounded-[var(--radius-card)] bg-[var(--color-primary)] text-[var(--color-primary-text)] space-y-4">

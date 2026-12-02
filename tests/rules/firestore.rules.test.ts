@@ -405,3 +405,34 @@ describe('activity events', () => {
     );
   });
 });
+
+describe('AI assistance records', () => {
+  async function seedAi() {
+    await seedBase({ status: 'draft' });
+    await seed(async (db) => {
+      await setDoc(doc(db, 'projects', P, 'aiBriefReviews', 'r1'), { projectId: P, clientId: CLIENT, completeness: 60 });
+      await setDoc(doc(db, 'projects', P, 'aiMatchSuggestions', 's1'), { projectId: P, suggestions: [] });
+    });
+  }
+
+  it('lets the project owner and admins read brief checks, nobody else', async () => {
+    await seedAi();
+    await assertSucceeds(getDoc(doc(asUser(CLIENT), 'projects', P, 'aiBriefReviews', 'r1')));
+    await assertSucceeds(getDoc(doc(asUser(ADMIN), 'projects', P, 'aiBriefReviews', 'r1')));
+    await assertFails(getDoc(doc(asUser(STRANGER), 'projects', P, 'aiBriefReviews', 'r1')));
+    await assertFails(getDoc(doc(asUser(PRO), 'projects', P, 'aiBriefReviews', 'r1')));
+  });
+
+  it('keeps candidate suggestions admin-only', async () => {
+    await seedAi();
+    await assertSucceeds(getDoc(doc(asUser(ADMIN), 'projects', P, 'aiMatchSuggestions', 's1')));
+    await assertFails(getDoc(doc(asUser(CLIENT), 'projects', P, 'aiMatchSuggestions', 's1')));
+    await assertFails(getDoc(doc(asUser(PRO), 'projects', P, 'aiMatchSuggestions', 's1')));
+  });
+
+  it('blocks all client writes, including the owner and admins', async () => {
+    await seedAi();
+    await assertFails(setDoc(doc(asUser(CLIENT), 'projects', P, 'aiBriefReviews', 'r2'), { completeness: 100 }));
+    await assertFails(setDoc(doc(asUser(ADMIN), 'projects', P, 'aiMatchSuggestions', 's2'), { suggestions: [] }));
+  });
+});

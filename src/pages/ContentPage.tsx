@@ -233,7 +233,7 @@ export const ContentPage: React.FC<ContentPageProps> = ({ kind, onOpenAuth }) =>
           </div>
           <div className="mt-12 border-t border-[var(--color-border)] pt-9 max-w-3xl">
             <h2 className="typo-section-heading mb-4">Who is behind Alongby</h2>
-            <p className="text-sm sm:text-base leading-relaxed text-[var(--color-text-secondary)]">Alongby is built in Athens, Greece. Every submitted brief is reviewed by our team before any professional is invited to quote.</p>
+            <p className="text-sm sm:text-base leading-relaxed text-[var(--color-text-secondary)]">Alongby is built in Athens, Greece. Every brief is reviewed before any professional is invited to quote, and an administrator approves every invitation.</p>
           </div>
         </div></section>
       )}

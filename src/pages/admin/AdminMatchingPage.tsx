@@ -10,6 +10,7 @@ import { Alert } from '../../components/ui/Alert';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { Modal } from '../../components/ui/Modal';
+import { AiCandidateSuggestions } from '../../components/admin/AiCandidateSuggestions';
 import { projectService } from '../../services/projectService';
 import { matchingService } from '../../services/matchingService';
 import { opportunityService } from '../../services/opportunityService';
@@ -164,6 +165,14 @@ export const AdminMatchingPage: React.FC = () => {
     } finally {
       setSendingOpportunityId(null);
     }
+  };
+
+  // Used by the suggestions panel; the administrator confirms before it runs.
+  const inviteFromSuggestion = async (candidate: ProjectMatch) => {
+    if (!projectId || !currentUser) return;
+    await opportunityService.createOpportunity(projectId, candidate.professionalId, candidate.id, currentUser.uid, 7);
+    setSuccessMsg(`Private opportunity dispatched to ${candidate.professionalName}.`);
+    await loadData();
   };
 
   const handleConfirmExclude = async () => {
@@ -467,6 +476,10 @@ export const AdminMatchingPage: React.FC = () => {
             </div>
           </div>
         </Card>
+
+        {projectId && matches.length > 0 && (
+          <AiCandidateSuggestions projectId={projectId} matches={matches} onInvite={inviteFromSuggestion} />
+        )}
 
         {/* Curation Metrics Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
