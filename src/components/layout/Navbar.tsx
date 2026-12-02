@@ -29,10 +29,10 @@ interface NavbarProps {
 }
 
 const PUBLIC_NAV_ITEMS = [
-  { id: 'how-it-works', label: 'How It Works', to: '/how-it-works' },
-  { id: 'for-clients', label: 'For Clients', to: '/for-clients' },
-  { id: 'for-professionals', label: 'For Professionals', to: '/for-professionals' },
-  { id: 'principles', label: 'Our Approach', to: '/about' },
+  { id: 'how-it-works', label: 'How it works', to: '/how-it-works' },
+  { id: 'for-clients', label: 'For clients', to: '/for-clients' },
+  { id: 'for-professionals', label: 'For professionals', to: '/for-professionals' },
+  { id: 'principles', label: 'Our approach', to: '/about' },
 ] as const;
 
 export const scrollToLandingSection = (sectionId: string) => {
@@ -398,7 +398,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
                 onClick={() => onOpenAuth?.('signin')}
                 className="alongby-desktop-only hidden xl:inline-flex"
               >
-                Sign In
+                Sign in
               </Button>
               <Button
                 variant="outline"
@@ -406,7 +406,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
                 onClick={() => onOpenAuth?.('signup', 'professional')}
                 className="hidden xl:inline-flex"
               >
-                Join as Professional
+                Join as a professional
               </Button>
               <Button
                 variant="primary"
@@ -414,7 +414,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
                 onClick={() => onOpenAuth?.('signup', 'client')}
                 className="alongby-desktop-only hidden xl:inline-flex px-3 sm:px-4 text-xs sm:text-[13px]"
               >
-                Start a Project
+                Start a project
               </Button>
             </>
           )}
@@ -592,7 +592,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
                       }}
                       className="w-full"
                     >
-                      Start a Project
+                      Start a project
                     </Button>
                     <Button
                       variant="outline"
@@ -603,7 +603,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
                       }}
                       className="w-full"
                     >
-                      Join as Professional
+                      Join as a professional
                     </Button>
                     <Button
                       variant="secondary"
@@ -614,7 +614,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
                       }}
                       className="w-full"
                     >
-                      Sign In
+                      Sign in
                     </Button>
                   </div>
                 </>
