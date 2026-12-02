@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator } from 'firebase/storage';
+import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 // Initialize Firebase SDK once
@@ -16,6 +17,10 @@ export const db = firebaseConfig.firestoreDatabaseId && firebaseConfig.firestore
 
 // Initialize Firebase Storage
 export const storage = getStorage(app);
+
+// Cloud Functions (trusted server workflows). Region matches the Firestore location.
+export const FUNCTIONS_REGION = 'us-west1';
+export const functions = getFunctions(app, FUNCTIONS_REGION);
 
 /**
  * Local emulator wiring.
@@ -40,6 +45,8 @@ if (useEmulators) {
   connectAuthEmulator(auth, `http://${authHost}`, { disableWarnings: true });
   connectFirestoreEmulator(db, firestoreHost, Number(firestorePort));
   connectStorageEmulator(storage, storageHost, Number(storagePort));
+  const [functionsHost, functionsPort] = (nodeEnv.FUNCTIONS_EMULATOR_HOST || '127.0.0.1:5001').split(':');
+  connectFunctionsEmulator(functions, functionsHost, Number(functionsPort));
 }
 
 export default app;

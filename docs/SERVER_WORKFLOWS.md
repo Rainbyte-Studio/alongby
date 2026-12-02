@@ -1,0 +1,55 @@
+# Alongby — Server Workflows (Cloud Functions)
+
+Every state change that affects money, scope or legal records runs in trusted
+server code under `functions/`, not in the browser. Each workflow runs in one
+Firestore transaction and takes the caller's identity from the verified Firebase
+Auth token. The Firestore rules deny clients direct writes to these documents.
+
+| Callable (`<name>Fn`) | Who may call | What it does |
+| --- | --- | --- |
+| `selectProfessional` | Project client | Validates the published shortlist against the authoritative quote, writes the selection record, moves the project to `professional_selected`, marks quote/opportunity/match outcomes, logs activity, notifies, audits. |
+| `initializeProposal` | Client, selected professional, admin | Builds Proposal v1 from the selection (configurable split, default 50/50). Idempotent. |
+| `submitProposalChangeRequest` | Either party | Records a change request and clears both acceptances. |
+| `publishProposalRevision` | Selected professional, admin | Supersedes the current version and publishes the next one. Only scope, executive summary, total and duration may change. |
+| `acceptProposal` | Either party | Records that party's acceptance with server-observed IP and user agent. When both have accepted, freezes the proposal, moves the project to `proposal_accepted` and generates the contract. |
+| `generateContract` | Either party, admin | Builds the contract from the accepted proposal with real SHA-256 fingerprint and account emails. Idempotent. |
+| `signContract` | Either party | Adds only the caller's signature. The project moves to `awaiting_deposit` only when both have signed. |
+| `submitQuote` | The opportunity's professional | Validates and creates the quote, checks expiry against server time, updates the opportunity and match. |
+
+Shared business rules live in `src/domain/` (no Firebase imports) and in
+`src/services/contractTemplateService.ts` and `src/services/esignature/`, and are
+bundled into the functions by esbuild. The web app calls the functions through
+`src/services/serverWorkflows.ts`.
+
+Region: `us-west1` (same location as the Firestore database).
+
+The e-signature adapter is still the **development simulation**. Signatures
+recorded through it are not legally binding.
+
+## Local development and tests
+
+```bash
+npm ci && npm ci --prefix functions
+npm run test:functions   # builds functions, runs tests/functions on auth+firestore+functions emulators
+npm run test:rules       # Firestore rules tests
+npm run emulators        # full local stack; set VITE_USE_FIREBASE_EMULATORS=true for `npm run dev`
+```
+
+## Deployment order (production)
+
+The order matters: the web app must not lose the ability to write before the
+server can write for it.
+
+1. **Deploy the functions**
+   `npx firebase-tools deploy --only functions --project alongby`
+   (requires a Firebase login with deploy rights on the `alongby` project; the
+   project is on the Blaze plan).
+2. **Publish the web app** from Google AI Studio (pull from GitHub, then Publish).
+3. **Deploy the tightened rules**
+   `npx firebase-tools deploy --only firestore:rules --project alongby`
+   or paste `firestore.rules` in the Firebase console.
+4. Smoke test the full flow with a real client and professional account.
+
+Rollback: re-publish the previous AI Studio version and restore the previous
+rules version from the Firebase console history. Deployed functions can stay;
+nothing calls them once the old web app is back.
