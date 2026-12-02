@@ -9,7 +9,7 @@
  * - Each phase payment is released to the professional when the client accepts the phase,
  *   or automatically when the inspection window ends without a written rejection or
  *   revision request.
- * - The platform fee is paid by the professional and deducted from each phase payment.
+ * - The platform fee is 10%, paid by the professional and deducted from each phase payment.
  *
  * Values here are captured into every new proposal (`commercialTerms.platformFee`) and
  * then frozen with it, so changing them never alters agreed proposals or signed contracts.
@@ -37,8 +37,8 @@ export interface PlatformFeePolicy {
 }
 
 /**
- * Platform fee applied to NEW proposals. Recommended by Claude on 2026-12-02 and pending
- * the owner's confirmation in the Phase 4 pull request.
+ * Platform fee applied to NEW proposals. Confirmed by the project owner on 2026-12-02:
+ * 10%, paid by the professional and deducted from each phase payout.
  */
 export const PLATFORM_FEE: PlatformFeePolicy = {
   payer: 'professional',
