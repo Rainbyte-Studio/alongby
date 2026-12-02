@@ -9,6 +9,8 @@ This document records the architectural foundation established in **Phase 1** fo
 ```
 /
 ├── firestore.rules                     # Deployed Firestore Security Rules enforcing RBAC
+├── functions/                          # Cloud Functions: trusted server workflows
+├── tests/                              # Emulator tests (rules, functions)
 ├── firebase-applet-config.json         # Firebase project configuration & database ID
 ├── firebase-blueprint.json             # Core data schema & entity dictionary
 ├── docs/
@@ -42,7 +44,7 @@ This document records the architectural foundation established in **Phase 1** fo
 │   │   │   ├── Footer.tsx              # Restrained footer with product principles
 │   │   │   └── DashboardLayout.tsx     # Role-aware dashboard shell & status banners
 │   │   └── auth/
-│   │       ├── AuthModal.tsx           # Role-based signup & signin with demo helpers
+│   │       ├── AuthModal.tsx           # Role-based signup & signin (demo helpers in dev builds only)
 │   │       ├── ProtectedRoute.tsx      # Authentication & onboarding completion guard
 │   │       └── RoleGuard.tsx           # Route restriction ensuring zero cross-role leakage
 │   ├── pages/
@@ -99,34 +101,45 @@ This document records the architectural foundation established in **Phase 1** fo
 ## 4. Role & Permission Approach
 
 - Roles: `client`, `professional`, `admin`.
-- **Zero Frontend Role Trust**: On registration, users can only choose `client` or `professional`. The `admin` role can NEVER be self-assigned in public registration.
-- **Role Guards**: Frontend navigation uses `RoleGuard` to forbid clients from accessing professional views, professionals from accessing client views, and non-admins from accessing admin views.
-- **Development Helper**: For sandbox evaluation, a dedicated `setRoleForDev` method is provided in the Auth context to test role boundaries safely.
+- **Zero Frontend Role Trust**: On registration, users can only choose `client` or `professional`. The `admin` role can NEVER be self-assigned. Admin rights come only from the `admin` custom claim or `users/{uid}.role == 'admin'` written by an existing admin — there is no email-based exception.
+- **Role Guards**: `RoleGuard` keeps users out of other roles' views. This is UX only; authorization is enforced by the security rules and the Cloud Functions.
+- **Development Helper**: `setRoleForDev`, the role switcher and demo-account prefill are compiled only into development builds (`import.meta.env.DEV`) and are meant for the emulators.
 
 ---
 
 ## 5. Security Rules Strategy (`firestore.rules`)
 
-- **Default Deny**: All unmatched collections are strictly closed (`allow read, write: if false;`).
-- **Users**: Users can read their own record. Users cannot modify their `role` or `accountStatus` (protected from privilege escalation). Admins have complete read/write access.
-- **Professional Profiles**: Only owners or admins can edit. Crucially, professionals CANNOT set their own `verificationStatus` to `verified`—only an admin can verify a practitioner.
-- **Audit Logs**: Authenticated users can append records where `actorId == request.auth.uid`. Records are strictly immutable (no update or delete).
+- **Default Deny**: All unmatched collections are closed.
+- **Users**: Users read their own record and cannot change `role` or `accountStatus`. Admins have full access.
+- **Professional Profiles**: Owners edit their profile and may only move `verificationStatus` from draft/rejected to submitted; only an admin verifies.
+- **Project data**: Projects, proposals, contracts, selection, activity and brief snapshots are readable only by the project client, the selected professional and admins.
+- **Client writes**: Clients may create and edit only their own draft projects. After submission they cannot write project status, selection, shortlists, quotes, proposals or contracts.
+- **Professional writes**: Professionals may only mark their own opportunity as viewed or passed.
+- **Notifications**: Only between participants of a project, with in-app links.
+- **Audit Logs**: Append-only (`actorId == request.auth.uid`), admin-readable.
+
+Rules are covered by `tests/rules` (Firestore emulator) in CI.
 
 ---
 
-## 6. Future Server-Side Privileged Operations
+## 6. Server-Side Privileged Operations (Cloud Functions)
 
-For later phases, server-authoritative operations will be implemented in a dedicated server-side environment (Node.js/Express) to prevent untrusted browser mutations:
-1. **Curated Matching Scoring**: Algorithmic scoring of verified professionals against project briefs.
-2. **Contract Generation & State Transition**: Advancing project state to `active_phase_1` only when both signatures and payment funding are verified.
-3. **Escrow / Payment Webhook Handling**: Verifying payment provider webhook signatures and triggering eligibility for payout releases.
-4. **Dispute Freezes**: Atomically locking milestone payouts upon dispute initiation.
+Implemented in `functions/` (Firebase Cloud Functions, 2nd gen, `us-west1`). Each callable runs in one Firestore transaction with the caller's identity from the verified auth token, and writes activity, notifications and audit records in the same transaction. See `docs/SERVER_WORKFLOWS.md`.
 
----
+Implemented:
+1. **Professional selection** from the curated shortlist, validated against the authoritative quote.
+2. **Proposals**: creation from the selection, change requests, revisions, bilateral acceptance.
+3. **Contract generation and signatures**: contract from the accepted proposal; each party adds only their own signature; project moves to `awaiting_deposit` only when both have signed.
+4. **Quote submission** with opportunity expiry checked against server time.
+
+Still to build:
+1. **Payment / escrow webhook handling** and advancing to `active_phase_1` only after verified funding.
+2. **Dispute freezes** and payout locks.
+3. **Matching** currently runs from the admin UI with admin privileges; moving it server-side is optional.
 
 ## 7. Project State-Machine Strategy
 
-Project lifecycles avoid boolean flags and strictly transition through legal states:
+Project lifecycles avoid boolean flags and strictly transition through legal states. Implemented today up to `awaiting_deposit`; later states are the target design:
 ```
 draft
   → submitted
