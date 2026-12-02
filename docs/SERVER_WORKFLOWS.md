@@ -23,6 +23,16 @@ bundled into the functions by esbuild. The web app calls the functions through
 
 Region: `us-west1` (same location as the Firestore database).
 
+## Commercial policy
+
+`src/domain/commercialPolicy.ts` is the single source of truth for payment wording and the
+platform fee: payment provider (Stripe Connect, status `planned` until Phase 5), payment of
+each phase before it starts, release on acceptance or after the 5-business-day inspection
+window, and the platform fee (payer and percentage). Each new proposal version captures these
+values in `commercialTerms.platformFee`, `paymentProvider` and `inspectionBusinessDays`, so
+changing the policy never alters agreed proposals or signed contracts. Proposals created
+before this policy have no `platformFee` and keep none through their revisions.
+
 The e-signature adapter is still the **development simulation**. Signatures
 recorded through it are not legally binding.
 

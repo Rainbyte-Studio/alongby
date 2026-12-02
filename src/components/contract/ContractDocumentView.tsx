@@ -17,6 +17,7 @@ import {
   History,
   Lock,
 } from 'lucide-react';
+import { PAYMENT_COLLECTION_NOTICE, PAYMENT_PROVIDER } from '../../domain/commercialPolicy';
 
 interface ContractDocumentViewProps {
   contract: Contract;
@@ -34,23 +35,23 @@ const ACTIVATION_STAGES = [
   },
   {
     step: 2,
-    title: 'Awaiting Phase 1 Deposit',
-    detail: 'Engagement enters awaiting_deposit status prior to kickoff.',
+    title: 'Awaiting Phase 1 Payment',
+    detail: 'With both signatures recorded, the project waits for the Phase 1 payment.',
   },
   {
     step: 3,
-    title: 'Deposit Confirmation',
-    detail: 'Phase 1 deposit payment is verified (Phase 6 payment gateway).',
+    title: 'Payment Confirmation',
+    detail: `${PAYMENT_PROVIDER.name}, Alongby's licensed payment provider, confirms the Phase 1 payment.`,
   },
   {
     step: 4,
     title: 'Project Activation',
-    detail: 'Phase 1 milestone delivery activates only after deposit confirmation.',
+    detail: 'Phase 1 work starts only after the Phase 1 payment is confirmed.',
   },
   {
     step: 5,
     title: 'Completion-Stage Payment',
-    detail: 'Phase 2 balance applies upon final deliverable inspection and sign-off.',
+    detail: 'Phase 2 is paid before Phase 2 starts and released to the specialist after final inspection and acceptance.',
   },
 ];
 
@@ -256,7 +257,7 @@ export const ContractDocumentView: React.FC<ContractDocumentViewProps> = ({
           <div className="flex flex-wrap items-center gap-6 text-xs text-white/75">
             <div>
               <span className="block">
-                Phase 1 Deposit ({contract.proposalSnapshot.commercialTerms.phase1Percentage ?? 50}% — Due Prior to Activation)
+                Phase 1 ({contract.proposalSnapshot.commercialTerms.phase1Percentage ?? 50}% — Paid Before Phase 1)
               </span>
               <span className="font-semibold text-sm text-[var(--color-primary-text)]">
                 {phase1Formatted}
@@ -265,7 +266,7 @@ export const ContractDocumentView: React.FC<ContractDocumentViewProps> = ({
             <div className="hidden sm:block w-px h-8 bg-white/15" />
             <div>
               <span className="block">
-                Phase 2 Balance ({contract.proposalSnapshot.commercialTerms.phase2Percentage ?? 50}% — Due Upon Completion)
+                Phase 2 ({contract.proposalSnapshot.commercialTerms.phase2Percentage ?? 50}% — Paid Before Phase 2)
               </span>
               <span className="font-semibold text-sm text-[var(--color-primary-text)]">
                 {phase2Formatted}
@@ -567,7 +568,7 @@ export const ContractDocumentView: React.FC<ContractDocumentViewProps> = ({
                 Deposit &amp; Project Activation Progression
               </h3>
               <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
-                Projects never transition to active delivery until both parties have signed and the Phase 1 deposit stage is confirmed.
+                Projects never move to active delivery until both parties have signed and the Phase 1 payment is confirmed.
               </p>
             </div>
             {isFullySigned ? (
@@ -583,7 +584,7 @@ export const ContractDocumentView: React.FC<ContractDocumentViewProps> = ({
 
           {isFullySigned && (
             <Alert variant="success" title="Both Signatures Recorded — Awaiting Phase 1 Deposit">
-              Master Services Agreement <strong className="tabular-nums">{contract.contractNumber}</strong> is signed by both Client and Specialist. The project status is now <strong>awaiting_deposit</strong> ({phase1Formatted}). Project delivery activates only once Phase 1 deposit confirmation is completed.
+              Master Services Agreement <strong className="tabular-nums">{contract.contractNumber}</strong> is signed by both Client and Specialist. The project status is now <strong>awaiting_deposit</strong> ({phase1Formatted}). Project delivery starts only once the Phase 1 payment is confirmed. {PAYMENT_COLLECTION_NOTICE}
             </Alert>
           )}
 

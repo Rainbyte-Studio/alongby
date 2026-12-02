@@ -35,6 +35,7 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
+import { PAYMENT_COLLECTION_NOTICE } from '../../domain/commercialPolicy';
 
 export const ProjectDetailPage: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
@@ -510,7 +511,7 @@ export const ProjectDetailPage: React.FC = () => {
                   Awaiting Phase 1 Deposit Confirmation
                 </h2>
                 <p className="text-[13px] text-[var(--color-warning-text)] max-w-2xl leading-relaxed">
-                  Both parties have recorded their signatures on the service agreement. Project work is not yet active and begins only once the Phase 1 initial deposit stage is confirmed.
+                  Both parties have recorded their signatures on the service agreement. Project work is not yet active and begins only once the Phase 1 payment is confirmed. {PAYMENT_COLLECTION_NOTICE}
                 </p>
               </div>
 

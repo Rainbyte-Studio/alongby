@@ -1,8 +1,9 @@
 import { ContractLegalSection, Proposal, ContractPartySnapshot } from '../types';
+import { formatMinor, INSPECTION_BUSINESS_DAYS, PAYMENT_PROVIDER } from '../domain/commercialPolicy';
 
 export const CONTRACT_TEMPLATE_METADATA = {
-  templateVersion: 'v1.1.0-standard-commercial-template',
-  termsVersion: 'v2026.1-platform-terms',
+  templateVersion: 'v1.2.0-standard-commercial-template',
+  termsVersion: 'v2026.2-platform-terms',
   governingLaw: 'Applicable European Union Commercial Law & Member State Jurisdiction',
   templateNotice:
     'IMPORTANT NOTICE: This agreement is a standardized commercial template provided for platform demonstration and commercial structuring. It does not constitute formal legal advice. Parties should obtain independent legal counsel review for their applicable jurisdiction.',
@@ -32,6 +33,17 @@ export function generateContractLegalSections(
     maximumFractionDigits: 2,
   })} ${currency}`;
 
+  const terms = proposal.commercialTerms;
+  const provider = terms.paymentProvider || PAYMENT_PROVIDER.name;
+  const inspectionDays = terms.inspectionBusinessDays || INSPECTION_BUSINESS_DAYS;
+  const fee = terms.platformFee;
+  const feeClause =
+    fee && fee.percentage > 0
+      ? fee.payer === 'professional'
+        ? `Alongby charges a platform fee of ${fee.percentage}% of each phase payment, borne by the Specialist and deducted from each payout (Phase 1: ${formatMinor(fee.phase1FeeMinor, currency)}, Specialist receives ${formatMinor(fee.phase1ProfessionalReceivesMinor, currency)}; Phase 2: ${formatMinor(fee.phase2FeeMinor, currency)}, Specialist receives ${formatMinor(fee.phase2ProfessionalReceivesMinor, currency)}). The Client pays the phase amounts in 2.2 and no additional platform fee.`
+        : `Alongby charges a platform fee of ${fee.percentage}% of each phase payment, paid by the Client in addition to the phase amounts in 2.2 (Phase 1: ${formatMinor(fee.phase1FeeMinor, currency)}; Phase 2: ${formatMinor(fee.phase2FeeMinor, currency)}).`
+      : 'No platform fee applies under this Agreement.';
+
   return [
     {
       id: 'template_disclaimer',
@@ -46,7 +58,7 @@ export function generateContractLegalSections(
       content: `This Master Services Contract (Agreement ref: ${contractNumber}, Template: ${CONTRACT_TEMPLATE_METADATA.templateVersion}, Terms: ${CONTRACT_TEMPLATE_METADATA.termsVersion}) is entered into and made effective as of the date of electronic execution by and between:
 1. CLIENT: ${client.fullName}${client.companyName ? ` (acting on behalf of ${client.companyName})` : ''}, residing or registered in ${client.country} (hereinafter "Client"); and
 2. INDEPENDENT SPECIALIST: ${professional.fullName} (${professional.companyName || 'Independent Professional'}), residing or registered in ${professional.country} (hereinafter "Specialist");
-Facilitated through the Alongby platform operated by Alongby Technologies (hereinafter "Platform"). Client and Specialist may collectively be referred to as the "Parties" or individually as a "Party".
+Facilitated through the Alongby platform, operated by Alongby (hereinafter "Platform" or "Alongby"). Client and Specialist may collectively be referred to as the "Parties" or individually as a "Party".
 
 WHEREAS, Client desires to retain Specialist to provide professional digital and creative services as specified herein, and Specialist possesses the professional expertise and capacity to perform such services under the commercial terms agreed upon.`,
     },
@@ -61,20 +73,22 @@ WHEREAS, Client desires to retain Specialist to provide professional digital and
     {
       id: 'commercial_and_staged_payments',
       sectionNumber: 'Section 2',
-      title: 'Commercial Consideration & Staged Payment Protection',
-      content: `2.1 Total Contract Consideration: Client agrees to pay Specialist a fixed total consideration of ${totalFormatted}, inclusive of all agreed services and licensing.
-2.2 Configurable Staged Payment Structure:
-  - Phase 1 Initial Payment (${proposal.commercialTerms.phase1Percentage}%): ${phase1Formatted}, required to be deposited under Platform Staged Payment Protection prior to project kickoff.
-  - Phase 2 Final Balance (${proposal.commercialTerms.phase2Percentage}%): ${phase2Formatted}, payable upon completion, delivery, and Client inspection signoff of all Phase 2 deliverables.
-2.3 Release of Held Funds: Held funds shall be released from platform payment protection to the Specialist's disbursement account only upon explicit client milestone approval or expiration of the formal inspection period without dispute. Alongby acts as a technology workflow platform facilitating commercial milestone holds and does not provide regulated banking or fiduciary escrow services.`,
+      title: 'Fees, Payment Schedule & Payment Processing',
+      content: `2.1 Total Contract Consideration: Client agrees to pay a fixed total consideration of ${totalFormatted} for the services and licences in this Agreement, payable in two phases.
+2.2 Payment Schedule:
+  - Phase 1 (${terms.phase1Percentage}%): ${phase1Formatted}, paid by the Client before work on Phase 1 starts.
+  - Phase 2 (${terms.phase2Percentage}%): ${phase2Formatted}, paid by the Client before work on Phase 2 starts.
+2.3 Payment Processing: Payments are collected and paid out through ${provider}, a licensed third-party payment service provider, under that provider's terms. Alongby is a technology platform: it does not hold client funds itself and does not provide banking, escrow or fiduciary services. Work on a phase does not start until the provider confirms that phase's payment.
+2.4 Release to Specialist: Each phase payment is released to the Specialist when the Client accepts that phase, or automatically if the Client has not given written notice of rejection or a revision request within the inspection period in Section 3. A phase payment is not released while a written dispute about that phase is open under Section 8.
+2.5 Platform Fee: ${feeClause}`,
     },
     {
       id: 'acceptance_and_revisions',
       sectionNumber: 'Section 3',
       title: 'Inspection Period, Acceptance & Revision Rights',
-      content: `3.1 Review Period: Upon receipt of completed deliverables for each respective phase, Client shall have five (5) business days to review and inspect the work against the agreed acceptance criteria.
-3.2 Revisions: This Agreement includes ${proposal.commercialTerms.revisionsIncluded} round(s) of reasonable revisions within the agreed scope. Revisions must be requested in writing with specific, actionable feedback.
-3.3 Constructive Acceptance: If Client does not provide written notice of rejection or detailed revision requests within the 5-day review period, the deliverable shall be deemed accepted.`,
+      content: `3.1 Review Period: Upon receipt of completed deliverables for each respective phase, Client shall have ${inspectionDays} business days to review and inspect the work against the agreed acceptance criteria.
+3.2 Revisions: This Agreement includes ${terms.revisionsIncluded} round(s) of reasonable revisions within the agreed scope. Revisions must be requested in writing with specific, actionable feedback.
+3.3 Constructive Acceptance: If Client does not provide written notice of rejection or detailed revision requests within the ${inspectionDays}-business-day review period, the deliverable shall be deemed accepted.`,
     },
     {
       id: 'intellectual_property',

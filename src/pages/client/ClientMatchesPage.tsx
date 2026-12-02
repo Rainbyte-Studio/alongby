@@ -898,7 +898,7 @@ export const ClientMatchesPage: React.FC = () => {
                     {candidateToSelect.professional.displayName} is notified and Commercial Proposal v1 is prepared for mutual review.
                   </li>
                   <li>
-                    No payment is charged now; the Phase 1 deposit stage applies only after proposal acceptance and service agreement signatures.
+                    No payment is charged now. The Phase 1 payment is due only after the proposal is accepted and the service agreement is signed by both parties.
                   </li>
                 </ul>
               </div>

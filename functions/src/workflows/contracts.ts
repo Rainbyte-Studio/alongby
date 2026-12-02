@@ -9,6 +9,7 @@ import {
   generateContractLegalSections,
 } from '../../../src/services/contractTemplateService';
 import { defaultSignatureAdapter } from '../../../src/services/esignature/AlongbyDevelopmentSignatureAdapter';
+import { PAYMENT_COLLECTION_NOTICE } from '../../../src/domain/commercialPolicy';
 import type { Contract, ContractPartySnapshot, Project, Proposal } from '../../../src/types';
 
 type PartyRole = 'client' | 'professional';
@@ -274,7 +275,7 @@ export async function signContract(caller: Caller, data: any): Promise<Contract>
         actorName,
         eventType: 'contract_fully_signed',
         title: `Contract ${contract.contractNumber} fully executed`,
-        description: `All parties have electronically signed Master Services Agreement ${contract.contractNumber}. Project state transitioned to 'awaiting_deposit' pending staged milestone payment funding.`,
+        description: `All parties have electronically signed Master Services Agreement ${contract.contractNumber}. The project now waits for the Phase 1 payment.`,
         metadata: { contractId, contractNumber: contract.contractNumber },
         nowIso,
       });
@@ -282,7 +283,7 @@ export async function signContract(caller: Caller, data: any): Promise<Contract>
         userId: contract.clientId,
         type: 'contract_fully_signed',
         title: 'Agreement Fully Executed',
-        message: `Master Services Contract ${contract.contractNumber} has been signed by both parties. Next step: Fund Phase 1 payment protection deposit to initiate kickoff.`,
+        message: `Master Services Contract ${contract.contractNumber} has been signed by both parties. Next step: the Phase 1 payment. ${PAYMENT_COLLECTION_NOTICE}`.trim(),
         link: contractLink('client', contract.projectId),
         metadata: { projectId: contract.projectId, contractId },
         nowIso,
@@ -291,7 +292,7 @@ export async function signContract(caller: Caller, data: any): Promise<Contract>
         userId: contract.professionalId,
         type: 'contract_fully_signed',
         title: 'Agreement Fully Executed',
-        message: `Master Services Contract ${contract.contractNumber} is fully executed. Awaiting client Phase 1 milestone staged deposit before kickoff.`,
+        message: `Master Services Contract ${contract.contractNumber} is fully executed. Phase 1 starts once the client's Phase 1 payment is confirmed.`,
         link: contractLink('professional', contract.projectId),
         metadata: { projectId: contract.projectId, contractId },
         nowIso,

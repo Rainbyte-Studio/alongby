@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { PAYMENT_COLLECTION_NOTICE, PAYMENT_PROVIDER } from '../domain/commercialPolicy';
 
 type PageKind = 'how' | 'clients' | 'professionals' | 'about';
 interface ContentPageProps { kind: PageKind; }
@@ -138,7 +139,7 @@ export const ContentPage: React.FC<ContentPageProps> = ({ kind }) => {
             <div className="max-w-7xl mx-auto">
               <h2 className="typo-section-heading mb-5">A note on budgets and payments</h2>
               <p className="text-sm sm:text-base max-w-3xl leading-relaxed text-[var(--color-text-secondary)]">
-                The budget you enter in the initial brief is indicative. A quote helps you compare potential approaches; the final deliverables, fees and two-phase milestone terms are specified in the accepted proposal and contract. Alongby provides project, proposal and agreement workflows. It does not hold client funds or operate as a licensed escrow service.
+                The budget you enter in the initial brief is indicative. A quote helps you compare potential approaches; the final deliverables, fees and two-phase milestone terms are specified in the accepted proposal and contract. Each phase is paid before it starts and released to the professional when the phase is accepted. Payments are processed by {PAYMENT_PROVIDER.name}, a licensed payment provider; Alongby does not hold client funds itself or operate as an escrow service. Alongby's platform fee is shown in every proposal. {PAYMENT_COLLECTION_NOTICE}
               </p>
             </div>
           </section>
