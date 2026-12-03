@@ -1,8 +1,9 @@
+import { OPERATOR, operatorLine } from '../content/legal';
 import { ContractLegalSection, Proposal, ContractPartySnapshot } from '../types';
 import { formatMinor, INSPECTION_BUSINESS_DAYS, PAYMENT_PROVIDER } from '../domain/commercialPolicy';
 
 export const CONTRACT_TEMPLATE_METADATA = {
-  templateVersion: 'v1.2.0-standard-commercial-template',
+  templateVersion: 'v1.3.0-standard-commercial-template',
   termsVersion: 'v2026.2-platform-terms',
   governingLaw: 'Applicable European Union Commercial Law & Member State Jurisdiction',
   templateNotice:
@@ -58,7 +59,7 @@ export function generateContractLegalSections(
       content: `This Master Services Contract (Agreement ref: ${contractNumber}, Template: ${CONTRACT_TEMPLATE_METADATA.templateVersion}, Terms: ${CONTRACT_TEMPLATE_METADATA.termsVersion}) is entered into and made effective as of the date of electronic execution by and between:
 1. CLIENT: ${client.fullName}${client.companyName ? ` (acting on behalf of ${client.companyName})` : ''}, residing or registered in ${client.country} (hereinafter "Client"); and
 2. INDEPENDENT SPECIALIST: ${professional.fullName} (${professional.companyName || 'Independent Professional'}), residing or registered in ${professional.country} (hereinafter "Specialist");
-Facilitated through the Alongby platform, operated by Alongby (hereinafter "Platform" or "Alongby"). Client and Specialist may collectively be referred to as the "Parties" or individually as a "Party".
+Facilitated through the Alongby platform (hereinafter "Platform" or "Alongby"), operated by ${operatorLine()}, ${OPERATOR.address}. Client and Specialist may collectively be referred to as the "Parties" or individually as a "Party".
 
 WHEREAS, Client desires to retain Specialist to provide professional digital and creative services as specified herein, and Specialist possesses the professional expertise and capacity to perform such services under the commercial terms agreed upon.`,
     },
