@@ -4,7 +4,7 @@ import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
 import { ArrowRight } from 'lucide-react';
 import { HeroDemo, InvitationDemo, ShortlistDemo } from '../components/demos/ProductDemos';
-import { clientFeeLine, professionalFeeLine } from '../content/pricingCopy';
+import { clientFeeLine, faqItems, professionalFeeLine } from '../content/pricingCopy';
 
 interface LandingPageProps {
   onOpenAuth: (
@@ -14,7 +14,7 @@ interface LandingPageProps {
 }
 
 const PROCESS_STEPS = [
-  { number: '01', title: 'Share your brief', description: 'Describe your goals, deliverables, budget and timeline in a guided form. Save a draft and come back any time.' },
+  { number: '01', title: 'Share your brief', description: 'Describe your goals, deliverables, budget and timeline in a guided form. An optional brief check shows what professionals are likely to ask, before you submit.' },
   { number: '02', title: 'Compare a short list', description: 'We review your brief and invite suitable professionals. You compare two or three tailored quotes, not dozens of pitches.' },
   { number: '03', title: 'Agree and get started', description: 'Choose a professional, review the proposal and accept the contract. Each phase is paid before it starts and released when you accept the work.' },
 ] as const;
@@ -219,6 +219,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
             Good work begins with the right fit and honest expectations. Alongby brings private project briefs, thoughtful matching, clear commercial terms and documented decisions into one place.
           </p>
           <Link to="/about" className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)] underline underline-offset-4 hover:opacity-70">Our approach and principles <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
+        </div>
+      </section>
+
+      <section id="questions" className="scroll-mt-20 border-t border-[var(--color-border)] bg-[var(--color-bg-app)] px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10">
+          <div className="lg:col-span-4">
+            <p className="text-xs font-semibold text-[var(--color-text-muted)] mb-3">Questions</p>
+            <h2 className="typo-section-heading text-[var(--color-text-primary)] mb-4">The short answers.</h2>
+            <Link to="/how-it-works#faq" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)] underline underline-offset-4 hover:opacity-70">All questions <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
+          </div>
+          <dl className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-8">
+            {faqItems.slice(0, 4).map((item) => (
+              <div key={item.q} className="border-t border-[var(--color-border-strong)] pt-4">
+                <dt className="text-base font-semibold text-[var(--color-text-primary)]">{item.q}</dt>
+                <dd className="mt-2 text-sm leading-relaxed text-[var(--color-text-secondary)]">{item.a}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
