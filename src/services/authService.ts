@@ -16,6 +16,14 @@ import {
 import { auth, db } from './firebase';
 import { UserProfile, UserRole } from '../types';
 import { removeUndefinedFields } from './firestoreUtils';
+import { initialAccountStatus, signupService } from './signupService';
+
+export class SignupClosedError extends Error {
+  constructor() {
+    super('New registrations are currently closed while Alongby is in private beta.');
+    this.name = 'SignupClosedError';
+  }
+}
 
 export const authService = {
   /**
@@ -28,6 +36,12 @@ export const authService = {
     displayName: string,
     role: 'client' | 'professional'
   ): Promise<{ user: FirebaseUser; profile: UserProfile }> {
+    // Check before creating the sign-in account; Firestore rules enforce it too.
+    const signupMode = await signupService.getSignupMode();
+    if (signupMode === 'closed') {
+      throw new SignupClosedError();
+    }
+
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
     const user = userCredential.user;
 
@@ -39,7 +53,8 @@ export const authService = {
       email: user.email || email,
       displayName,
       role,
-      accountStatus: 'active',
+      // Private beta: waitlisted accounts stay 'pending' until an admin approves them.
+      accountStatus: initialAccountStatus(signupMode),
       onboardingStatus: 'pending',
       createdAt: nowIso,
       updatedAt: nowIso,

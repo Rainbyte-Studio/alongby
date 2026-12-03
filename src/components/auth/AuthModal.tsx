@@ -6,6 +6,8 @@ import { Input } from '../ui/Input';
 import { Alert } from '../ui/Alert';
 import { authService } from '../../services/authService';
 import { useAuth } from '../../context/AuthContext';
+import { DEFAULT_SIGNUP_MODE, SignupMode, signupService } from '../../services/signupService';
+import { SignupClosedError } from '../../services/authService';
 import { useNavigate } from 'react-router-dom';
 import { Briefcase, UserCheck, Check, ChevronDown } from 'lucide-react';
 import { AlongbyWordmark } from '../brand/AlongbyWordmark';
@@ -36,9 +38,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [showEvalAccounts, setShowEvalAccounts] = useState(false);
+  const [signupMode, setSignupMode] = useState<SignupMode>(DEFAULT_SIGNUP_MODE);
 
   const { refreshData } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    signupService.getSignupMode().then((value) => {
+      if (!cancelled) setSignupMode(value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -118,6 +132,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         err.code === 'auth/user-not-found'
       ) {
         message = 'Invalid email or password.';
+      } else if (err instanceof SignupClosedError) {
+        setSignupMode('closed');
+      } else if (err.code === 'permission-denied') {
+        message = 'Registrations are not available right now. Please try again later.';
       } else if (err.code === 'auth/weak-password') {
         message = 'Password should be at least 6 characters.';
       }
@@ -196,6 +214,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       {error && (
         <Alert variant="error" className="mb-4">
           {error}
+        </Alert>
+      )}
+
+      {mode === 'signup' && signupMode === 'waitlist' && (
+        <Alert variant="info" title="Private beta" className="mb-4">
+          New accounts join the waitlist. You can complete your profile right away, and your
+          workspace opens once we approve your account.
+        </Alert>
+      )}
+      {mode === 'signup' && signupMode === 'closed' && (
+        <Alert variant="warning" title="Registrations are closed" className="mb-4">
+          Alongby is in private beta and is not accepting new accounts right now. Please check
+          back soon.
         </Alert>
       )}
 
@@ -309,10 +340,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           size="lg"
           className="w-full mt-2"
           isLoading={isLoading}
+          disabled={isLoading || (mode === 'signup' && signupMode === 'closed')}
         >
           {mode === 'signin'
             ? 'Sign In'
-            : `Continue as ${selectedRole === 'client' ? 'Client' : 'Professional'}`}
+            : signupMode === 'waitlist'
+          ? `Join the waitlist as ${selectedRole === 'client' ? 'Client' : 'Professional'}`
+          : `Continue as ${selectedRole === 'client' ? 'Client' : 'Professional'}`}
         </Button>
         {mode === 'signup' && (
           <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)] text-center">

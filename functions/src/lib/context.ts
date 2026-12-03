@@ -10,16 +10,44 @@ export interface Caller {
   userAgent: string;
 }
 
-/** Authenticated caller with admin status resolved from the claim or users/{uid}.role. */
-export async function requireCaller(request: CallableRequest<unknown>): Promise<Caller> {
+export interface RequireCallerOptions {
+  /**
+   * Allow accounts that are not yet approved (private beta waitlist). Only for
+   * actions a waitlisted user must still be able to take, such as closing the account.
+   */
+  allowPendingAccount?: boolean;
+}
+
+/**
+ * Authenticated caller with admin status resolved from the claim or users/{uid}.role.
+ * Non-admin callers must have an active (approved) account, mirroring the Firestore rules.
+ */
+export async function requireCaller(
+  request: CallableRequest<unknown>,
+  options: RequireCallerOptions = {}
+): Promise<Caller> {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'You must be signed in.');
   }
   const uid = request.auth.uid;
   let isAdmin = request.auth.token.admin === true;
+  const userSnap = await db.collection('users').doc(uid).get();
   if (!isAdmin) {
-    const userSnap = await db.collection('users').doc(uid).get();
     isAdmin = userSnap.exists && userSnap.get('role') === 'admin';
+  }
+  if (!isAdmin) {
+    // No user record: not registered in the app. Missing field: legacy record from
+    // before the waitlist, treated as active (same as the Firestore rules).
+    const status = userSnap.exists ? ((userSnap.get('accountStatus') as string | undefined) || 'active') : 'pending';
+    const allowed = status === 'active' || (options.allowPendingAccount === true && status === 'pending');
+    if (!allowed) {
+      throw new HttpsError(
+        'permission-denied',
+        status === 'pending'
+          ? 'Your account is on the Alongby waitlist and has not been approved yet.'
+          : 'Your account does not have access. Please contact help@rainbyte.studio.'
+      );
+    }
   }
   const raw = request.rawRequest;
   const forwarded = raw?.headers?.['x-forwarded-for'];

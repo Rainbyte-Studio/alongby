@@ -177,8 +177,96 @@ describe('admin authorization', () => {
   });
 
   it('prevents self-registration as admin', async () => {
-    await assertFails(setDoc(doc(asUser('new_user'), 'users', 'new_user'), { role: 'admin', accountStatus: 'active' }));
+    await assertFails(setDoc(doc(asUser('new_user'), 'users', 'new_user'), { role: 'admin', accountStatus: 'pending' }));
+    await assertSucceeds(setDoc(doc(asUser('new_user'), 'users', 'new_user'), { role: 'client', accountStatus: 'pending' }));
+  });
+});
+
+describe('private beta waitlist', () => {
+  const PENDING = 'pending_1';
+
+  async function seedPending(mode?: 'waitlist' | 'open' | 'closed') {
+    await seedBase();
+    await seed(async (db) => {
+      await setDoc(doc(db, 'users', PENDING), { id: PENDING, role: 'client', accountStatus: 'pending' });
+      if (mode) await setDoc(doc(db, 'platformSettings', 'signup'), { mode });
+    });
+  }
+
+  it('defaults to the waitlist: new accounts must start pending', async () => {
+    await seedBase();
+    await assertFails(setDoc(doc(asUser('new_user'), 'users', 'new_user'), { role: 'client', accountStatus: 'active' }));
+    await assertSucceeds(setDoc(doc(asUser('new_user'), 'users', 'new_user'), { role: 'professional', accountStatus: 'pending' }));
+  });
+
+  it('allows immediately active accounts only while sign-ups are open', async () => {
+    await seedPending('open');
     await assertSucceeds(setDoc(doc(asUser('new_user'), 'users', 'new_user'), { role: 'client', accountStatus: 'active' }));
+  });
+
+  it('blocks all new accounts while sign-ups are closed', async () => {
+    await seedPending('closed');
+    await assertFails(setDoc(doc(asUser('new_user'), 'users', 'new_user'), { role: 'client', accountStatus: 'pending' }));
+  });
+
+  it('lets pending accounts read their record and complete onboarding, nothing else', async () => {
+    await seedPending();
+    const db = asUser(PENDING);
+    await assertSucceeds(getDoc(doc(db, 'users', PENDING)));
+    await assertSucceeds(setDoc(doc(db, 'clientProfiles', PENDING), { userId: PENDING, fullName: 'Waiting Client' }));
+    await assertSucceeds(
+      setDoc(doc(db, 'auditEvents', 'evt_pending'), { actorId: PENDING, eventType: 'client_onboarding_completed' })
+    );
+    await assertFails(
+      setDoc(doc(db, 'projects', 'p_pending'), { id: 'p_pending', clientId: PENDING, title: 'Too early', status: 'draft' })
+    );
+    await assertFails(getDoc(doc(db, 'professionalProfiles', PRO)));
+    await assertFails(
+      setDoc(doc(db, 'notifications', 'n_pending'), { userId: PENDING, type: 'x', title: 't', message: 'm', read: false })
+    );
+  });
+
+  it('prevents pending accounts from approving themselves', async () => {
+    await seedPending();
+    await assertFails(updateDoc(doc(asUser(PENDING), 'users', PENDING), { accountStatus: 'active' }));
+    await assertSucceeds(updateDoc(doc(asUser(PENDING), 'users', PENDING), { displayName: 'Renamed' }));
+  });
+
+  it('lets admins approve accounts, list the queue and change the signup mode', async () => {
+    await seedPending();
+    await assertSucceeds(getDocs(query(collection(asUser(ADMIN), 'users'), where('accountStatus', '==', 'pending'))));
+    await assertSucceeds(updateDoc(doc(asUser(ADMIN), 'users', PENDING), { accountStatus: 'active' }));
+    await assertSucceeds(setDoc(doc(asUser(ADMIN), 'platformSettings', 'signup'), { mode: 'open' }));
+    await assertFails(setDoc(doc(asUser(ADMIN), 'platformSettings', 'signup'), { mode: 'everyone' }));
+  });
+
+  it('keeps the signup mode readable by anyone and writable by admins only', async () => {
+    await seedPending('waitlist');
+    await assertSucceeds(getDoc(doc(asGuest(), 'platformSettings', 'signup')));
+    await assertFails(setDoc(doc(asUser(CLIENT), 'platformSettings', 'signup'), { mode: 'open' }));
+    await assertFails(setDoc(doc(asUser(PENDING), 'platformSettings', 'signup'), { mode: 'open' }));
+    await assertFails(getDocs(query(collection(asUser(CLIENT), 'users'), where('accountStatus', '==', 'pending'))));
+  });
+
+  it('cuts off suspended accounts from shared data', async () => {
+    await seedBase();
+    await seed(async (db) => {
+      await updateDoc(doc(db, 'users', CLIENT), { accountStatus: 'suspended' });
+    });
+    await assertFails(getDoc(doc(asUser(CLIENT), 'projects', P)));
+  });
+
+  it('treats legacy records without accountStatus as active', async () => {
+    await seedBase();
+    await seed(async (db) => {
+      await setDoc(doc(db, 'users', CLIENT), { id: CLIENT, role: 'client' });
+    });
+    await assertSucceeds(getDoc(doc(asUser(CLIENT), 'projects', P)));
+  });
+
+  it('keeps existing active accounts working', async () => {
+    await seedBase();
+    await assertSucceeds(getDoc(doc(asUser(CLIENT), 'projects', P)));
   });
 });
 
@@ -225,6 +313,8 @@ describe('project confidentiality', () => {
 
 describe('project lifecycle', () => {
   it('lets a client create a draft without protected fields', async () => {
+    // Shared data now requires an active account record (private beta).
+    await seedBase();
     const db = asUser(CLIENT);
     await assertSucceeds(setDoc(doc(db, 'projects', 'draft_1'), { clientId: CLIENT, status: 'draft' }));
     await assertFails(
