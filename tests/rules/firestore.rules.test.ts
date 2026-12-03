@@ -313,6 +313,8 @@ describe('project confidentiality', () => {
 
 describe('project lifecycle', () => {
   it('lets a client create a draft without protected fields', async () => {
+    // Shared data now requires an active account record (private beta).
+    await seedBase();
     const db = asUser(CLIENT);
     await assertSucceeds(setDoc(doc(db, 'projects', 'draft_1'), { clientId: CLIENT, status: 'draft' }));
     await assertFails(
