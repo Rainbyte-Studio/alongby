@@ -2,6 +2,19 @@
 
 Alongby is in private beta. New accounts join a waitlist and get access when an administrator approves them.
 
+## Status (2026-12-03)
+
+| Item | Evidence |
+|---|---|
+| PR #18 (`861cdc2`): waitlist, access gate in rules and functions, Admin → Beta Access | Merged 2026-12-03; CI green |
+| Deployed (rules, functions, web app) | REPORTED by owner 2026-12-03 |
+| Live sign-up form | Observed 2026-12-03: "Private beta" and "Join the waitlist as Client" |
+| Server-side enforcement in production | Not independently verified (check the deployed rules in Firebase Console or with a test sign-up) |
+
+Related surface: the Alongby page on rainbyte.studio links "Join the waitlist" to https://alongby.com and explains the private beta (rainbyte-studio PRs #6 and #8). Beta sign-ups are product users, not Rainbyte CRM leads.
+
+Open items: approved users are not emailed automatically.
+
 ## Sign-up modes
 
 Stored in `platformSettings/signup` (`mode`). Readable by anyone (the sign-up form shows the current state); writable by administrators only.
