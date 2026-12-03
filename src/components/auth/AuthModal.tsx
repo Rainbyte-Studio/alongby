@@ -155,7 +155,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       <div className="flex items-center justify-between pb-4 mb-5 border-b border-[var(--color-border)]">
         <AlongbyWordmark size="sm" className="text-[var(--color-text-primary)]" />
         <span className="text-xs text-[var(--color-text-muted)]">
-          Curated Digital Practice
+          Digital and creative professionals
         </span>
       </div>
 

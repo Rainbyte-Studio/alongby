@@ -3,6 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
 import { ArrowRight } from 'lucide-react';
+import { MotionCanvas } from '../components/motion/MotionCanvas';
+import { footstepsScene } from '../components/motion/scenes/footsteps';
+import { constellationScene } from '../components/motion/scenes/constellation';
+import { flutedScene } from '../components/motion/scenes/fluted';
+import { clientFeeLine, professionalFeeLine } from '../content/pricingCopy';
 
 interface LandingPageProps {
   onOpenAuth: (
@@ -12,9 +17,9 @@ interface LandingPageProps {
 }
 
 const PROCESS_STEPS = [
-  { number: '01', title: 'Share your brief', description: 'Outline your goals, deliverables, budget and timeline in a guided brief. Save a draft and return when you are ready.' },
-  { number: '02', title: 'Meet your shortlist', description: 'After your brief is reviewed, relevant professionals can respond with tailored quotes. Compare a focused shortlist before deciding.' },
-  { number: '03', title: 'Move forward clearly', description: 'Choose a professional, review a detailed proposal and confirm the contract. Each step stays connected to your project.' },
+  { number: '01', title: 'Share your brief', description: 'Describe your goals, deliverables, budget and timeline in a guided form. Save a draft and come back any time.' },
+  { number: '02', title: 'Compare a short list', description: 'We review your brief and invite suitable professionals. You compare two or three tailored quotes, not dozens of pitches.' },
+  { number: '03', title: 'Agree and get started', description: 'Choose a professional, review the proposal and accept the contract. Each phase is paid before it starts and released when you accept the work.' },
 ] as const;
 
 const DISCIPLINES = ['Websites', 'E-commerce', 'Web & mobile apps', 'UI/UX design', 'Brand identity', 'Digital growth'] as const;
@@ -74,16 +79,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
   const clientCtaLabel =
     currentUser && userProfile?.role === 'client'
       ? userProfile.onboardingStatus === 'pending'
-        ? 'Complete Client Onboarding'
-        : 'Create a Project Brief'
-      : 'Start a Project';
+        ? 'Complete client onboarding'
+        : 'Create a project brief'
+      : 'Start a project';
 
   const professionalCtaLabel =
     currentUser && userProfile?.role === 'professional'
       ? userProfile.onboardingStatus === 'pending'
-        ? 'Complete Professional Profile'
-        : 'Open Professional Workspace'
-      : 'Join as a Professional';
+        ? 'Complete professional profile'
+        : 'Open professional workspace'
+      : 'Join as a professional';
 
   return (
     <div className="flex flex-col min-w-0 bg-[var(--color-bg-app)] text-[var(--color-text-primary)]">
@@ -93,13 +98,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           <div className="lg:col-span-7 max-w-4xl">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)] mb-6">
-              A curated creative marketplace
+              Digital and creative professionals, matched to your project
             </p>
             <h1 className="typo-hero max-w-3xl text-[var(--color-text-primary)] mb-6">
-              The right people. Better projects.
+              Find the professional who walks alongside you.
             </h1>
             <p className="font-sans text-base sm:text-lg text-[var(--color-text-secondary)] max-w-xl leading-relaxed mb-9">
-              Alongby helps businesses find the right digital and creative professionals. Share your project, compare a curated shortlist and agree on the details in one organised workspace.
+              Describe your project once. We review it, invite suitable professionals and show you a short list of tailored quotes. Then agree on scope, milestones and payment in one place.
             </p>
             <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
               <Button variant="primary" size="lg" onClick={handleClientEntry} rightIcon={<ArrowRight className="w-4 h-4" />}>
@@ -121,7 +126,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
           </div>
           <div className="lg:col-span-5 w-full">
             <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[#d6d2ca] aspect-[5/4] sm:aspect-[4/3] lg:aspect-[5/6]">
-              <img src="/images/editorial-hero.svg" alt="Sculptural arches and a sphere in a monochrome editorial composition" className="w-full h-full object-cover" width="960" height="1120" fetchPriority="high" />
+              <MotionCanvas factory={footstepsScene} staticTime={9} maxDpr={1.25} />
             </div>
           </div>
           </div>
@@ -137,9 +142,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
       {/* One process, rather than two lengthy parallel instruction manuals. */}
       <section id="how-it-works" className="scroll-mt-20 bg-[var(--color-bg-app)] px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
         <div className="max-w-7xl mx-auto">
-          <p className="text-xs font-semibold text-[var(--color-text-muted)] mb-3">01 / How it works</p>
+          <p className="text-xs font-semibold text-[var(--color-text-muted)] mb-3">How it works</p>
           <h2 className="typo-page-title text-[var(--color-text-primary)] max-w-2xl mb-12 sm:mb-16">
-            A clearer way to get your project moving.
+            Three steps from brief to agreement.
           </h2>
           <ol className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10">
             {PROCESS_STEPS.map((step) => (
@@ -158,17 +163,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
       <section id="for-clients" className="scroll-mt-20 bg-[var(--color-surface)] border-y border-[var(--color-border)] px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-center">
           <div className="lg:col-span-7">
-            <p className="text-xs font-semibold text-[var(--color-text-muted)] mb-3">02 / For clients</p>
+            <p className="text-xs font-semibold text-[var(--color-text-muted)] mb-3">For clients</p>
             <h2 className="typo-page-title max-w-2xl text-[var(--color-text-primary)] mb-5">
               Choose a professional with confidence.
             </h2>
             <p className="text-sm sm:text-base text-[var(--color-text-secondary)] max-w-lg leading-relaxed">
               Tell us about your project once. Review suitable specialists, compare their experience and quotes, then move towards a clear proposal without sorting through endless pitches.
             </p>
+            <p className="mt-4 text-sm font-semibold text-[var(--color-text-primary)]">{clientFeeLine}</p>
           </div>
           <div className="lg:col-span-5 flex flex-col gap-7">
             <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] aspect-[5/3] bg-[#d6d2ca]">
-              <img src="/images/editorial-clients.svg" alt="Abstract creative materials arranged in an editorial still life" loading="lazy" decoding="async" width="1000" height="780" className="w-full h-full object-cover" />
+              <MotionCanvas factory={constellationScene} staticTime={6.5} />
             </div>
             <div className="flex flex-col items-start gap-4">
             <Button variant="primary" size="lg" onClick={handleClientEntry} rightIcon={<ArrowRight className="w-4 h-4" />}>
@@ -183,17 +189,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
       <section id="for-professionals" className="scroll-mt-20 bg-[var(--color-surface-secondary)] px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-center">
           <div className="lg:col-span-7">
-            <p className="text-xs font-semibold text-[var(--color-text-muted)] mb-3">03 / For professionals</p>
+            <p className="text-xs font-semibold text-[var(--color-text-muted)] mb-3">For professionals</p>
             <h2 className="typo-page-title max-w-2xl text-[var(--color-text-primary)] mb-5">
               Spend less time pitching. More time doing your best work.
             </h2>
             <p className="text-sm sm:text-base text-[var(--color-text-secondary)] max-w-lg leading-relaxed">
               Build a profile around your expertise and availability. Receive relevant project invitations, review the requirements and send a quote when the opportunity fits.
             </p>
+            <p className="mt-4 text-sm font-semibold text-[var(--color-text-primary)]">{professionalFeeLine}</p>
           </div>
           <div className="lg:col-span-5 flex flex-col gap-7">
             <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] aspect-[5/3] bg-[#d6d2ca]">
-              <img src="/images/editorial-professionals.svg" alt="Abstract creative studio with natural light and sculptural objects" loading="lazy" decoding="async" width="1000" height="780" className="w-full h-full object-cover" />
+              <MotionCanvas factory={flutedScene} staticTime={7} />
             </div>
             <div className="flex flex-col items-start gap-4">
             <Button variant="outline" size="lg" onClick={handleProfessionalEntry} rightIcon={<ArrowRight className="w-4 h-4" />}>
@@ -207,7 +214,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
 
       <section id="principles" className="scroll-mt-20 bg-[var(--color-surface)] border-t border-[var(--color-border)] px-4 sm:px-6 lg:px-8 py-24 sm:py-32">
         <div className="max-w-7xl mx-auto">
-          <p className="text-xs font-semibold text-[var(--color-text-muted)] mb-5">04 / Our philosophy</p>
+          <p className="text-xs font-semibold text-[var(--color-text-muted)] mb-5">Our philosophy</p>
           <h2 className="typo-page-title max-w-4xl text-[var(--color-text-primary)]">
             Less searching. More thoughtful collaboration.
           </h2>
@@ -221,7 +228,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
       <section id="transparency" className="border-t border-[var(--color-border)] bg-[var(--color-bg-app)] px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold text-[var(--color-text-muted)] mb-3">05 / Clear agreements</p>
+            <p className="text-xs font-semibold text-[var(--color-text-muted)] mb-3">Clear agreements</p>
             <h2 className="typo-section-heading text-[var(--color-text-primary)] mb-3">Know what you are agreeing to.</h2>
             <p className="text-sm sm:text-base leading-relaxed text-[var(--color-text-secondary)]">Quotes are a starting point. Before work begins, deliverables, milestones and commercial terms are set out in a proposal and accepted contract.</p>
           </div>

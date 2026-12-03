@@ -11,11 +11,12 @@ interface FooterProps {
 }
 
 const PLATFORM_LINKS = [
-  { id: 'how-it-works', label: 'How It Works', to: '/how-it-works' },
-  { id: 'for-clients', label: 'For Clients', to: '/for-clients' },
-  { id: 'for-professionals', label: 'For Professionals', to: '/for-professionals' },
-  { id: 'principles', label: 'Our Approach', to: '/about' },
-  { id: 'transparency', label: 'Agreements & Transparency', to: '/how-it-works#agreements' },
+  { id: 'how-it-works', label: 'How it works', to: '/how-it-works' },
+  { id: 'for-clients', label: 'For clients', to: '/for-clients' },
+  { id: 'for-professionals', label: 'For professionals', to: '/for-professionals' },
+  { id: 'principles', label: 'Our approach', to: '/about' },
+  { id: 'transparency', label: 'Agreements', to: '/how-it-works#agreements' },
+  { id: 'faq', label: 'Questions', to: '/how-it-works#faq' },
 ] as const;
 
 const PRACTICE_DISCIPLINES = [
@@ -60,7 +61,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
               A considered way to find digital and creative expertise, compare relevant offers and build agreements around clear project requirements.
             </p>
             <p className="text-xs text-[var(--color-text-muted)] pt-1">
-              Curated · Managed · Transparent
+              Matched · Agreed · Documented
             </p>
           </div>
 
@@ -144,7 +145,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
                     onClick={() => onOpenAuth?.('signup', 'client')}
                     className="font-medium text-[var(--color-text-primary)] hover:underline hover:underline-offset-4 transition-colors cursor-pointer text-left rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
                   >
-                    Start a Project
+                    Start a project
                   </button>
                 </li>
                 <li>
@@ -153,7 +154,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
                     onClick={() => onOpenAuth?.('signup', 'professional')}
                     className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:underline hover:underline-offset-4 transition-colors cursor-pointer text-left rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
                   >
-                    Join as Professional
+                    Join as a professional
                   </button>
                 </li>
                 <li>
@@ -162,7 +163,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
                     onClick={() => onOpenAuth?.('signin')}
                     className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:underline hover:underline-offset-4 transition-colors cursor-pointer text-left rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
                   >
-                    Sign In
+                    Sign in
                   </button>
                 </li>
               </ul>
@@ -173,7 +174,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
         {/* Bottom Editorial Colophon */}
         <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[var(--color-text-muted)] tabular-nums">
           <p>© {new Date().getFullYear()} Alongby. All rights reserved.</p>
-          <p>Athens &amp; European Digital Practice</p>
+          <p>Built in Athens, Greece</p>
         </div>
       </div>
     </footer>

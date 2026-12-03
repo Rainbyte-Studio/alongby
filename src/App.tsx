@@ -57,10 +57,10 @@ function AppContent() {
         <Routes>
           {/* Public Landing Page */}
           <Route path="/" element={<LandingPage onOpenAuth={handleOpenAuth} />} />
-          <Route path="/how-it-works" element={<ContentPage kind="how" />} />
-          <Route path="/for-clients" element={<ContentPage kind="clients" />} />
-          <Route path="/for-professionals" element={<ContentPage kind="professionals" />} />
-          <Route path="/about" element={<ContentPage kind="about" />} />
+          <Route path="/how-it-works" element={<ContentPage kind="how" onOpenAuth={handleOpenAuth} />} />
+          <Route path="/for-clients" element={<ContentPage kind="clients" onOpenAuth={handleOpenAuth} />} />
+          <Route path="/for-professionals" element={<ContentPage kind="professionals" onOpenAuth={handleOpenAuth} />} />
+          <Route path="/about" element={<ContentPage kind="about" onOpenAuth={handleOpenAuth} />} />
 
           {/* Onboarding Routes */}
           <Route
