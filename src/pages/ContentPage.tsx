@@ -4,7 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { InvitationDemo, PathDemo, RecordDemo, ShortlistDemo } from '../components/demos/ProductDemos';
-import { clientFeeLine, faqItems, paymentPoints, professionalCostPoints, twoPhaseText } from '../content/pricingCopy';
+import { MATCHING_FACTORS, clientFeeLine, faqItems, paymentPoints, professionalCostPoints, twoPhaseText } from '../content/pricingCopy';
 
 type PageKind = 'how' | 'clients' | 'professionals' | 'about';
 interface ContentPageProps {
@@ -199,6 +199,10 @@ export const ContentPage: React.FC<ContentPageProps> = ({ kind, onOpenAuth }) =>
           <section className="px-4 sm:px-6 lg:px-8 py-16 sm:py-20 bg-[var(--color-surface)] border-y border-[var(--color-border)]"><div className="max-w-7xl mx-auto">
             <h2 className="typo-section-heading mb-10">A more considered way to commission</h2><SectionGrid items={detailSections.clients} />
           </div></section>
+          <section className="px-4 sm:px-6 lg:px-8 py-16 sm:py-20"><div className="max-w-7xl mx-auto max-w-3xl">
+            <h2 className="typo-section-heading mb-4">Check your brief before you submit</h2>
+            <p className="text-sm sm:text-base leading-relaxed text-[var(--color-text-secondary)] max-w-3xl">On the last step of the brief you can ask for a quick check. It lists the questions a professional would likely ask, such as missing features, unclear goals or a budget that looks low for the scope, and links each one to the right step. The check is optional and never blocks submission. Only the project scope is checked, without your name, business name or contact details.</p>
+          </div></section>
         </>
       )}
 
@@ -212,6 +216,21 @@ export const ContentPage: React.FC<ContentPageProps> = ({ kind, onOpenAuth }) =>
           </div></section>
           <section className="px-4 sm:px-6 lg:px-8 py-16 sm:py-20"><div className="max-w-7xl mx-auto">
             <h2 className="typo-section-heading mb-10">From invitation to agreement</h2><SectionGrid items={detailSections.professionals} />
+          </div></section>
+          <section id="matching" className="scroll-mt-24 px-4 sm:px-6 lg:px-8 py-16 sm:py-20 bg-[var(--color-surface)] border-y border-[var(--color-border)]"><div className="max-w-7xl mx-auto">
+            <h2 className="typo-section-heading mb-4">How invitations are decided</h2>
+            <p className="mb-8 text-sm sm:text-base leading-relaxed text-[var(--color-text-secondary)] max-w-3xl">First, eligibility: the service, your availability and your minimum project budget must fit the brief. Eligible professionals are then ranked on the factors below. An AI model may add a short, explained ranking for the administrator, but an administrator always decides who is invited. No one can pay for a better position.</p>
+            <ul className="max-w-3xl divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+              {MATCHING_FACTORS.map((f) => (
+                <li key={f.label} className="flex items-start justify-between gap-6 py-3.5">
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--color-text-primary)]">{f.label}</p>
+                    <p className="text-sm text-[var(--color-text-secondary)]">{f.detail}</p>
+                  </div>
+                  <span className="shrink-0 text-sm tabular-nums text-[var(--color-text-muted)]">{f.weight}%</span>
+                </li>
+              ))}
+            </ul>
           </div></section>
         </>
       )}

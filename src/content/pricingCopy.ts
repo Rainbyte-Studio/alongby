@@ -45,6 +45,16 @@ export const paymentPoints = [
   ...(PAYMENT_COLLECTION_NOTICE ? [PAYMENT_COLLECTION_NOTICE] : []),
 ];
 
+/** Main parameters of the deterministic match score and their weight (out of 100). */
+export const MATCHING_FACTORS: { label: string; weight: number; detail: string }[] = [
+  { label: 'Services and skills', weight: 30, detail: 'How closely your services and skills match what the brief needs.' },
+  { label: 'Relevant experience', weight: 20, detail: 'Years of experience and work in the same industry or project type.' },
+  { label: 'Availability', weight: 20, detail: 'Your declared availability and how soon you can start.' },
+  { label: 'Budget fit', weight: 15, detail: 'Whether the indicative budget meets your minimum project budget.' },
+  { label: 'Track record', weight: 10, detail: 'Completed Alongby projects and client ratings.' },
+  { label: 'Current workload', weight: 5, detail: 'Your capacity to take on new work.' },
+];
+
 export const faqItems: { q: string; a: string }[] = [
   {
     q: 'How much does Alongby cost?',
@@ -63,6 +73,14 @@ export const faqItems: { q: string; a: string }[] = [
   {
     q: 'Who can see my brief?',
     a: 'Only Alongby administrators and the professionals invited to quote can see it. Briefs are never published in a public feed. To check briefs and suggest suitable professionals, Alongby may send the project scope you write, without the name, business name or contact fields, to an AI model hosted on Google Cloud. Please keep personal details out of the description.',
+  },
+  {
+    q: 'How are professionals chosen for a project?',
+    a: 'First, eligibility: the service, your availability and your minimum project budget must fit the brief. Eligible professionals are then ranked on services and skills, relevant experience, availability, budget fit, track record and workload. An administrator reviews the ranking and decides who is invited.',
+  },
+  {
+    q: 'Does Alongby use AI?',
+    a: 'Yes, in two places, and never to decide on its own. Clients can ask for an optional check of their brief before submitting it, and administrators can see an explained ranking of eligible professionals. Every invitation is sent by a person.',
   },
   {
     q: 'Do I have to choose someone?',
