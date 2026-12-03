@@ -1,4 +1,5 @@
 import { HttpsError } from 'firebase-functions/v2/https';
+import { logger } from 'firebase-functions/v2';
 import type { DocumentReference, Query } from 'firebase-admin/firestore';
 import { adminAuth, db } from '../lib/firebase';
 import { Caller } from '../lib/context';
@@ -99,8 +100,13 @@ export async function closeAccount(caller: Caller, data: any): Promise<ClosureSu
     db.collection('quotes').where('professionalId', '==', uid).where('status', '==', 'submitted'),
     { status: 'withdrawn', updatedAt: nowIso }
   );
-  const matches = await db.collectionGroup('matches').where('professionalId', '==', uid).get();
-  summary.matchesRemoved = await deleteAll(matches.docs.filter((d) => d.get('status') !== 'selected').map((d) => d.ref));
+  try {
+    const matches = await db.collectionGroup('matches').where('professionalId', '==', uid).get();
+    summary.matchesRemoved = await deleteAll(matches.docs.filter((d) => d.get('status') !== 'selected').map((d) => d.ref));
+  } catch (err) {
+    // Internal match records only; never block closure on them.
+    logger.warn('[closeAccount] match cleanup skipped', { error: String(err) });
+  }
 
   // Personal data.
   const notifications = await db.collection('notifications').where('userId', '==', uid).get();
