@@ -63,3 +63,12 @@ server can write for it.
 Rollback: re-publish the previous AI Studio version and restore the previous
 rules version from the Firebase console history. Deployed functions can stay;
 nothing calls them once the old web app is back.
+
+## Account closure (`closeAccountFn`)
+Called by the signed-in user from their profile page, with `{ confirmation: "DELETE" }`.
+- **Refused** for administrators, and while the user takes part in an engagement with a selected professional that is not completed or cancelled (`blocksClosure` in `src/domain/accountClosure.ts`).
+- **Client projects:** drafts are deleted recursively, including subcollections. Projects before selection are set to `cancelled` with `cancellationReason: client_account_closed`, and their open invitations are withdrawn.
+- **Professional:** open invitations and submitted quotes are withdrawn, and internal match records are removed except `selected`.
+- **Deleted:** `users`, `clientProfiles`, `professionalProfiles`, `availability` and the user's notifications. The Firebase Auth user is deleted last.
+- **Kept**, as the Privacy Policy states: proposals, contracts with party snapshots, selected quotes and the audit trail. An `account_closed` audit event records only counts.
+- Needs the collection-group index on `matches.professionalId` (`firestore.indexes.json`).

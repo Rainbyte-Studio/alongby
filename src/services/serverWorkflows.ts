@@ -16,6 +16,8 @@ async function call<T>(name: string, data: unknown): Promise<T> {
 }
 
 export const serverWorkflows = {
+  closeAccount: (confirmation: string) => call<{ closed: true }>('closeAccount', { confirmation }),
+
   reviewBrief: (projectId: string) =>
     call<BriefReviewResult & { reviewId: string; fallbackReason?: string }>('reviewBrief', { projectId }),
 

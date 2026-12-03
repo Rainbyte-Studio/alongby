@@ -416,3 +416,54 @@ describe('AI assistance (rule-based provider in the emulator)', () => {
     expect((await adminDb.doc(`projects/${AI_P}/aiMatchSuggestions/${result.suggestionId}`).get()).exists).toBe(true);
   });
 });
+
+describe('closeAccount', () => {
+  const LEAVER = { uid: 'u_leaver', email: 'leaver@test.alongby' };
+  const BUSY = { uid: 'u_busy', email: 'busy@test.alongby' };
+
+  beforeAll(async () => {
+    const adminAuth = getAdminAuth(adminApp);
+    for (const u of [LEAVER, BUSY]) {
+      await adminAuth.createUser({ uid: u.uid, email: u.email, password: PASSWORD });
+      await adminDb.doc(`users/${u.uid}`).set({ id: u.uid, email: u.email, role: 'client', accountStatus: 'active' });
+      await adminDb.doc(`clientProfiles/${u.uid}`).set({ fullName: 'Private Name' });
+    }
+    await adminDb.doc('projects/p_leaver_draft').set({ id: 'p_leaver_draft', clientId: LEAVER.uid, status: 'draft', title: 'Draft' });
+    await adminDb.doc('projects/p_leaver_draft/aiBriefReviews/r1').set({ completeness: 40 });
+    await adminDb.doc('projects/p_leaver_open').set({ id: 'p_leaver_open', clientId: LEAVER.uid, status: 'awaiting_professional_responses', title: 'Open' });
+    await adminDb.doc('opportunities/opp_leaver').set({ id: 'opp_leaver', projectId: 'p_leaver_open', professionalId: USERS.pro.uid, status: 'pending' });
+    await adminDb.doc('notifications/n_leaver').set({ id: 'n_leaver', userId: LEAVER.uid, title: 'Hi', read: false });
+    await adminDb.doc('projects/p_busy').set({ id: 'p_busy', clientId: BUSY.uid, status: 'active_phase_1', title: 'Busy build' });
+  });
+
+  it('requires the typed confirmation', async () => {
+    await as(LEAVER);
+    await expectCallError(call('closeAccount', { confirmation: 'yes' }), 'invalid-argument');
+  });
+
+  it('refuses while an engagement is ongoing', async () => {
+    await as(BUSY);
+    await expectCallError(call('closeAccount', { confirmation: 'DELETE' }), 'failed-precondition');
+    expect((await adminDb.doc(`users/${BUSY.uid}`).get()).exists).toBe(true);
+  });
+
+  it('refuses for administrators', async () => {
+    await as(USERS.admin);
+    await expectCallError(call('closeAccount', { confirmation: 'DELETE' }), 'failed-precondition');
+  });
+
+  it('deletes personal data, cancels open projects and keeps the audit trail', async () => {
+    await as(LEAVER);
+    const result = await call('closeAccount', { confirmation: 'DELETE' });
+    expect(result).toMatchObject({ closed: true, draftsDeleted: 1, projectsCancelled: 1, invitationsWithdrawn: 1, notificationsDeleted: 1 });
+    expect((await adminDb.doc('projects/p_leaver_draft').get()).exists).toBe(false);
+    expect((await adminDb.doc('projects/p_leaver_draft/aiBriefReviews/r1').get()).exists).toBe(false);
+    expect((await adminDb.doc('projects/p_leaver_open').get()).get('status')).toBe('cancelled');
+    expect((await adminDb.doc('opportunities/opp_leaver').get()).get('status')).toBe('withdrawn');
+    expect((await adminDb.doc(`users/${LEAVER.uid}`).get()).exists).toBe(false);
+    expect((await adminDb.doc(`clientProfiles/${LEAVER.uid}`).get()).exists).toBe(false);
+    const audits = await adminDb.collection('auditEvents').where('eventType', '==', 'account_closed').where('targetId', '==', LEAVER.uid).get();
+    expect(audits.size).toBe(1);
+    await expect(getAdminAuth(adminApp).getUser(LEAVER.uid)).rejects.toMatchObject({ code: 'auth/user-not-found' });
+  });
+});

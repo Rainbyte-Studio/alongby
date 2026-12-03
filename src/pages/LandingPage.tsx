@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
 import { ArrowRight } from 'lucide-react';
@@ -22,6 +22,8 @@ const PROCESS_STEPS = [
 const DISCIPLINES = ['Websites', 'E-commerce', 'Web & mobile apps', 'UI/UX design', 'Brand identity', 'Digital growth'] as const;
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
+  const location = useLocation();
+  const accountClosed = new URLSearchParams(location.search).get('account') === 'closed';
   const { currentUser, userProfile } = useAuth();
   const navigate = useNavigate();
 
@@ -89,6 +91,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
 
   return (
     <div className="flex flex-col min-w-0 bg-[var(--color-bg-app)] text-[var(--color-text-primary)]">
+      {accountClosed && (
+        <div role="status" className="bg-[var(--color-success-bg)] border-b border-[var(--color-success-border)] px-4 py-3 text-center text-sm text-[var(--color-success-text)]">
+          Your account has been closed and your personal data deleted.
+        </div>
+      )}
       {/* A focused first impression: message, explanation and two clear paths. */}
       <section className="bg-[var(--color-surface)] border-b border-[var(--color-border)] px-4 sm:px-6 lg:px-8 py-20 sm:py-28 lg:py-36">
         <div className="max-w-7xl mx-auto">

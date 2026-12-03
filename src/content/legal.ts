@@ -22,7 +22,10 @@ export const OPERATOR = {
   address: 'Fleming 101, 188 63 Perama, Piraeus, Greece',
   vatNumber: 'EL137914552',
   gemiNumber: '153732409000',
-  email: 'n.kalogerogiannis@gmail.com',
+  /** General contact and legal notices. */
+  email: 'hello@rainbyte.studio',
+  /** Support, account and data requests, complaints and content reports. */
+  supportEmail: 'help@rainbyte.studio',
   phone: '+30 213 005 8091',
 };
 
@@ -44,7 +47,7 @@ export const operatorLine = () =>
   `${OPERATOR.legalName} (${OPERATOR.registeredName}), ${OPERATOR.legalForm} trading as ${OPERATOR.distinctiveTitle}, GEMI ${OPERATOR.gemiNumber}, VAT ${OPERATOR.vatNumber}`;
 
 const contactLine = () =>
-  `${operatorLine()}, ${OPERATOR.address}. Email: ${OPERATOR.email}. Phone: ${OPERATOR.phone}.`;
+  `${operatorLine()}, ${OPERATOR.address}. Email: ${OPERATOR.email} (general), ${OPERATOR.supportEmail} (support). Phone: ${OPERATOR.phone}.`;
 
 const fee = `${PLATFORM_FEE.percentage}%`;
 const professionalPays = PLATFORM_FEE.payer === 'professional';
@@ -115,7 +118,7 @@ export const TERMS: LegalDocument = {
             'Do not put personal data of other people in briefs or messages unless you are entitled to share it.',
           ],
         },
-        `You can report content you believe is illegal to ${OPERATOR.email}. We review reports and tell the person affected what we decided and why.`,
+        `You can report content you believe is illegal to ${OPERATOR.supportEmail}. We review reports and tell the person affected what we decided and why.`,
       ],
     },
     {
@@ -133,7 +136,7 @@ export const TERMS: LegalDocument = {
     {
       heading: '10. Suspension and closure',
       body: [
-        'You may close your account at any time. Records of accepted proposals and contracts are kept as described in the Privacy Policy.',
+        'You may close your account at any time from your profile page, unless an engagement is ongoing. Projects that have not reached selection are cancelled and open quotes withdrawn. Records of accepted proposals and contracts are kept as described in the Privacy Policy.',
         'We may suspend or close an account that breaches these terms or the law. Except in urgent cases, professionals receive a statement of reasons at least 30 days before termination, as the EU Platform-to-Business Regulation requires.',
       ],
     },
@@ -147,7 +150,7 @@ export const TERMS: LegalDocument = {
     {
       heading: '12. Complaints',
       body: [
-        `Send complaints to ${OPERATOR.email}. We acknowledge them promptly and aim to reply within 15 days. Consumers in the EU can also use their national consumer bodies.`,
+        `Send complaints to ${OPERATOR.supportEmail}. We acknowledge them promptly and aim to reply within 15 days. Consumers in the EU can also use their national consumer bodies.`,
       ],
     },
     {
@@ -223,7 +226,7 @@ export const PRIVACY: LegalDocument = {
       body: [
         {
           list: [
-            'Account and profile data: while your account is open, and deleted within 30 days of closure unless needed below.',
+            'Account and profile data: while your account is open. When you close your account, it is deleted immediately, except what is listed below.',
             'Accepted proposals, contracts, signatures and their audit trail: for the duration of the engagement and as long as claims can be brought or tax and commercial law requires, generally up to 10 years.',
             'Draft briefs never submitted: deleted with your account.',
             'Security logs: up to 12 months.',
@@ -234,7 +237,8 @@ export const PRIVACY: LegalDocument = {
     {
       heading: '8. Your rights',
       body: [
-        `You can ask for access, rectification, erasure, restriction, portability and object to processing based on legitimate interests. Write to ${OPERATOR.email}; we reply within one month.`,
+        `You can ask for access, rectification, erasure, restriction, portability and object to processing based on legitimate interests. Write to ${OPERATOR.supportEmail}; we reply within one month.`,
+        'You can close your account yourself at any time from your profile page (Close account). This deletes your account and personal data straight away, except the records listed in section 7.',
         'You can complain to the Hellenic Data Protection Authority (www.dpa.gr) or the authority where you live.',
       ],
     },

@@ -179,7 +179,8 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
             <Link to="/terms" className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">Terms</Link>
             <Link to="/privacy" className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">Privacy</Link>
             <Link to="/cookies" className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">Cookies</Link>
-            {OPERATOR.email && <a href={`mailto:${OPERATOR.email}`} className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">{OPERATOR.email}</a>}
+            <a href={`mailto:${OPERATOR.email}`} className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">{OPERATOR.email}</a>
+            <a href={`mailto:${OPERATOR.supportEmail}`} className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">Support: {OPERATOR.supportEmail}</a>
           </nav>
           <p>Built in Athens, Greece</p>
         </div>
