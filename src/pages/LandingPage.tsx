@@ -3,10 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
 import { ArrowRight } from 'lucide-react';
-import { MotionCanvas } from '../components/motion/MotionCanvas';
-import { footstepsScene } from '../components/motion/scenes/footsteps';
-import { constellationScene } from '../components/motion/scenes/constellation';
-import { flutedScene } from '../components/motion/scenes/fluted';
+import { HeroDemo, InvitationDemo, ShortlistDemo } from '../components/demos/ProductDemos';
 import { clientFeeLine, professionalFeeLine } from '../content/pricingCopy';
 
 interface LandingPageProps {
@@ -125,8 +122,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
             )}
           </div>
           <div className="lg:col-span-5 w-full">
-            <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[#d6d2ca] aspect-[5/4] sm:aspect-[4/3] lg:aspect-[5/6]">
-              <MotionCanvas factory={footstepsScene} staticTime={9} maxDpr={1.25} />
+            <div className="aspect-[3/4] sm:aspect-[1/1] lg:aspect-[5/6]">
+              <HeroDemo />
             </div>
           </div>
           </div>
@@ -173,8 +170,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
             <p className="mt-4 text-sm font-semibold text-[var(--color-text-primary)]">{clientFeeLine}</p>
           </div>
           <div className="lg:col-span-5 flex flex-col gap-7">
-            <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] aspect-[5/3] bg-[#d6d2ca]">
-              <MotionCanvas factory={constellationScene} staticTime={6.5} />
+            <div className="aspect-[1/1] sm:aspect-[5/3]">
+              <ShortlistDemo />
             </div>
             <div className="flex flex-col items-start gap-4">
             <Button variant="primary" size="lg" onClick={handleClientEntry} rightIcon={<ArrowRight className="w-4 h-4" />}>
@@ -199,8 +196,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
             <p className="mt-4 text-sm font-semibold text-[var(--color-text-primary)]">{professionalFeeLine}</p>
           </div>
           <div className="lg:col-span-5 flex flex-col gap-7">
-            <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] aspect-[5/3] bg-[#d6d2ca]">
-              <MotionCanvas factory={flutedScene} staticTime={7} />
+            <div className="aspect-[1/1] sm:aspect-[5/3]">
+              <InvitationDemo />
             </div>
             <div className="flex flex-col items-start gap-4">
             <Button variant="outline" size="lg" onClick={handleProfessionalEntry} rightIcon={<ArrowRight className="w-4 h-4" />}>

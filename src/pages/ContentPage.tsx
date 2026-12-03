@@ -3,11 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
-import { MotionCanvas, type SceneFactory } from '../components/motion/MotionCanvas';
-import { threadsScene } from '../components/motion/scenes/threads';
-import { constellationScene } from '../components/motion/scenes/constellation';
-import { flutedScene } from '../components/motion/scenes/fluted';
-import { waterScene } from '../components/motion/scenes/water';
+import { InvitationDemo, PathDemo, RecordDemo, ShortlistDemo } from '../components/demos/ProductDemos';
 import { clientFeeLine, faqItems, paymentPoints, professionalCostPoints, twoPhaseText } from '../content/pricingCopy';
 
 type PageKind = 'how' | 'clients' | 'professionals' | 'about';
@@ -46,34 +42,30 @@ const values = [
   { title: 'A connected project record', text: 'Important decisions and acceptance steps belong with the project, so both parties can see what was agreed.' },
 ] as const;
 
-const pageData: Record<PageKind, { eyebrow: string; title: string; intro: string; scene: SceneFactory; still: number }> = {
+const pageData: Record<PageKind, { eyebrow: string; title: string; intro: string; Demo: React.FC }> = {
   how: {
     eyebrow: 'How Alongby works',
     title: 'From the first brief to a clear agreement.',
     intro: 'Alongby brings project definition, professional matching, proposals and agreement into one guided experience. Here is what happens at each stage and what you can expect.',
-    scene: threadsScene,
-    still: 7,
+    Demo: PathDemo,
   },
   clients: {
     eyebrow: 'For clients',
     title: 'The right professional, with a clearer path forward.',
     intro: 'Launching a website, shaping a brand or building an app? Describe the work once, compare a short list of suitable specialists and agree on clear terms before anything starts.',
-    scene: constellationScene,
-    still: 6.5,
+    Demo: ShortlistDemo,
   },
   professionals: {
     eyebrow: 'For professionals',
     title: 'Relevant opportunities. Clear expectations.',
     intro: 'Alongby is for independent digital and creative professionals who want to evaluate serious project briefs on their merits. Build a considered profile, keep your availability up to date and respond when the work genuinely fits.',
-    scene: flutedScene,
-    still: 7,
+    Demo: InvitationDemo,
   },
   about: {
     eyebrow: 'Our approach',
     title: 'Better collaboration begins before the work.',
     intro: 'Good projects need more than a talented professional. They need shared context, realistic expectations and an agreed way forward. Alongby is designed to make those foundations easier to establish.',
-    scene: waterScene,
-    still: 6,
+    Demo: RecordDemo,
   },
 };
 
@@ -149,8 +141,8 @@ export const ContentPage: React.FC<ContentPageProps> = ({ kind, onOpenAuth }) =>
               <h1 className="typo-hero max-w-4xl mb-6">{page.title}</h1>
               <p className="text-base sm:text-lg text-[var(--color-text-secondary)] max-w-2xl leading-relaxed">{page.intro}</p>
             </div>
-            <div className="lg:col-span-5 overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] aspect-[5/3] lg:aspect-[4/3] bg-[#d6d2ca]">
-              <MotionCanvas factory={page.scene} staticTime={page.still} />
+            <div className="lg:col-span-5 aspect-[1/1] sm:aspect-[5/3] lg:aspect-[4/3]">
+              <page.Demo />
             </div>
           </div>
         </div>
