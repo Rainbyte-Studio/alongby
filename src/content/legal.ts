@@ -13,12 +13,17 @@ import {
  * e-commerce law. Have a lawyer review all documents before relying on them.
  */
 export const OPERATOR = {
-  /** Legal name of the business, e.g. "Name Surname" (sole proprietor) or "Company Ltd". */
-  legalName: 'Rainbyte Studio',
+  /** As registered in the Greek General Commercial Registry (GEMI). */
+  legalName: 'Nikolaos Kalogerogiannis',
+  registeredName: 'ΚΑΛΟΓΕΡΟΓΙΑΝΝΗΣ ΝΙΚΟΛΑΟΣ ΤΟΥ ΔΗΜΗΤΡΙΟΥ',
+  legalForm: 'sole proprietorship',
+  distinctiveTitle: 'RAINBYTE',
   tradingName: 'Alongby',
-  address: 'Athens, Greece',
-  vatNumber: '',
-  email: '',
+  address: 'Fleming 101, 188 63 Perama, Piraeus, Greece',
+  vatNumber: 'EL137914552',
+  gemiNumber: '153732409000',
+  email: 'n.kalogerogiannis@gmail.com',
+  phone: '+30 213 005 8091',
 };
 
 export const LEGAL_UPDATED = '3 December 2026';
@@ -35,8 +40,11 @@ export interface LegalDocument {
   sections: LegalSection[];
 }
 
+export const operatorLine = () =>
+  `${OPERATOR.legalName} (${OPERATOR.registeredName}), ${OPERATOR.legalForm} trading as ${OPERATOR.distinctiveTitle}, GEMI ${OPERATOR.gemiNumber}, VAT ${OPERATOR.vatNumber}`;
+
 const contactLine = () =>
-  `${OPERATOR.legalName}, ${OPERATOR.address}${OPERATOR.vatNumber ? `, VAT ${OPERATOR.vatNumber}` : ''}${OPERATOR.email ? `. Email: ${OPERATOR.email}` : ''}.`;
+  `${operatorLine()}, ${OPERATOR.address}. Email: ${OPERATOR.email}. Phone: ${OPERATOR.phone}.`;
 
 const fee = `${PLATFORM_FEE.percentage}%`;
 const professionalPays = PLATFORM_FEE.payer === 'professional';
@@ -107,7 +115,7 @@ export const TERMS: LegalDocument = {
             'Do not put personal data of other people in briefs or messages unless you are entitled to share it.',
           ],
         },
-        'You can report content you believe is illegal by email. We review reports and tell the person affected what we decided and why.',
+        `You can report content you believe is illegal to ${OPERATOR.email}. We review reports and tell the person affected what we decided and why.`,
       ],
     },
     {
@@ -139,7 +147,7 @@ export const TERMS: LegalDocument = {
     {
       heading: '12. Complaints',
       body: [
-        'Send complaints by email. We acknowledge them promptly and aim to reply within 15 days. Consumers in the EU can also use their national consumer bodies.',
+        `Send complaints to ${OPERATOR.email}. We acknowledge them promptly and aim to reply within 15 days. Consumers in the EU can also use their national consumer bodies.`,
       ],
     },
     {
@@ -148,7 +156,7 @@ export const TERMS: LegalDocument = {
     },
     {
       heading: '14. Law and courts',
-      body: ['These terms are governed by Greek law. The courts of Athens have jurisdiction, without prejudice to mandatory rules that protect consumers.'],
+      body: ['These terms are governed by Greek law. The courts of Piraeus have jurisdiction, without prejudice to mandatory rules that protect consumers.'],
     },
   ],
 };
@@ -226,7 +234,7 @@ export const PRIVACY: LegalDocument = {
     {
       heading: '8. Your rights',
       body: [
-        'You can ask for access, rectification, erasure, restriction, portability and object to processing based on legitimate interests. Write to us by email; we reply within one month.',
+        `You can ask for access, rectification, erasure, restriction, portability and object to processing based on legitimate interests. Write to ${OPERATOR.email}; we reply within one month.`,
         'You can complain to the Hellenic Data Protection Authority (www.dpa.gr) or the authority where you live.',
       ],
     },

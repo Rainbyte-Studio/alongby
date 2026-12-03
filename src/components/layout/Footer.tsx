@@ -1,4 +1,4 @@
-import { OPERATOR } from '../../content/legal';
+import { OPERATOR, operatorLine } from '../../content/legal';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { AlongbyWordmark } from '../brand/AlongbyWordmark';
@@ -182,6 +182,9 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
             {OPERATOR.email && <a href={`mailto:${OPERATOR.email}`} className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">{OPERATOR.email}</a>}
           </nav>
           <p>Built in Athens, Greece</p>
+        </div>
+        <div className="pt-3 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+          <p>{operatorLine()} · {OPERATOR.address}</p>
         </div>
       </div>
     </footer>
