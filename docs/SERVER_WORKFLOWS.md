@@ -71,4 +71,4 @@ Called by the signed-in user from their profile page, with `{ confirmation: "DEL
 - **Professional:** open invitations and submitted quotes are withdrawn, and internal match records are removed except `selected`.
 - **Deleted:** `users`, `clientProfiles`, `professionalProfiles`, `availability` and the user's notifications. The Firebase Auth user is deleted last.
 - **Kept**, as the Privacy Policy states: proposals, contracts with party snapshots, selected quotes and the audit trail. An `account_closed` audit event records only counts.
-- Needs the collection-group index on `matches.professionalId` (`firestore.indexes.json`).
+- The database is Firestore Enterprise edition, where indexes are optional and field index overrides cannot be set, so no index file is deployed. Match clean-up is best-effort and never blocks closure.
