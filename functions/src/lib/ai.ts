@@ -7,9 +7,9 @@ import { logger } from 'firebase-functions/v2';
  * AI_PROVIDER (functions/.env):
  *   - "rules"  (default) — no model is called; callers use the rule-based fallbacks.
  *              This is the development adapter and what runs in the emulators.
- *   - "vertex" — Gemini on Vertex AI in AI_LOCATION (default europe-west1), called with the
- *              Cloud Functions service account. No API key is stored. Requires the
- *              Vertex AI API to be enabled on the project.
+ *   - "vertex" — Gemini on Vertex AI, called with the Cloud Functions service account
+ *              (no API key). AI_LOCATION may be a region (europe-west1), a multi-region
+ *              (eu, us — data stays in that geography) or global.
  *
  * Any provider error is logged and surfaced as `null`, so callers fall back to rules
  * and record why.
@@ -20,10 +20,16 @@ export function aiConfig() {
   const provider: AiProvider = process.env.AI_PROVIDER === 'vertex' ? 'vertex' : 'rules';
   return {
     provider,
-    model: process.env.AI_MODEL || 'gemini-2.5-flash',
-    location: process.env.AI_LOCATION || 'europe-west1',
+    model: process.env.AI_MODEL || 'gemini-3.5-flash',
+    location: process.env.AI_LOCATION || 'eu',
     project: process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || '',
   };
+}
+
+export function vertexHost(location: string): string {
+  if (location === 'global') return 'aiplatform.googleapis.com';
+  if (location === 'eu' || location === 'us') return `aiplatform.${location}.rep.googleapis.com`;
+  return `${location}-aiplatform.googleapis.com`;
 }
 
 export interface AiJsonResult {
@@ -39,14 +45,14 @@ export async function generateJson(prompt: string, schema: object, timeoutMs = 2
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const token = await applicationDefault().getAccessToken();
-    const url = `https://${cfg.location}-aiplatform.googleapis.com/v1/projects/${cfg.project}/locations/${cfg.location}/publishers/google/models/${cfg.model}:generateContent`;
+    const url = `https://${vertexHost(cfg.location)}/v1/projects/${cfg.project}/locations/${cfg.location}/publishers/google/models/${cfg.model}:generateContent`;
     const response = await fetch(url, {
       method: 'POST',
       signal: controller.signal,
       headers: { Authorization: `Bearer ${token.access_token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 2048, responseMimeType: 'application/json', responseSchema: schema },
+        generationConfig: { temperature: 0.2, maxOutputTokens: 8192, responseMimeType: 'application/json', responseSchema: schema },
       }),
     });
     if (!response.ok) {
@@ -54,7 +60,9 @@ export async function generateJson(prompt: string, schema: object, timeoutMs = 2
       return { ok: false, reason: `http_${response.status}` };
     }
     const payload = (await response.json()) as any;
-    const text: string | undefined = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+    // Thinking models may return thought parts first; keep only the answer text.
+    const parts: any[] = payload?.candidates?.[0]?.content?.parts || [];
+    const text = parts.filter((p) => !p?.thought && typeof p?.text === 'string').map((p) => p.text).join('');
     if (!text) return { ok: false, reason: 'empty_response' };
     return { ok: true, result: { data: JSON.parse(text), model: cfg.model } };
   } catch (err) {

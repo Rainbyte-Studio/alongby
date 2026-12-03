@@ -1,6 +1,6 @@
 # AI assistance — Stage 1
 
-Status: implemented behind a provider switch; **off by default** (`AI_PROVIDER=rules`).
+Status: **enabled in production** with `AI_PROVIDER=vertex`, `gemini-3.5-flash`, EU multi-region endpoint (`AI_LOCATION=eu`). Emulators and CI use `functions/.env.local` (`rules`).
 
 ## What it does
 | Feature | Who | Callable | Effect |
@@ -13,7 +13,7 @@ Results are stored, write-protected, in `projects/{id}/aiBriefReviews` (owner an
 ## Providers
 `functions/.env` (versioned, no secrets):
 - `AI_PROVIDER=rules`: no model is called. Uses rule-based completeness checks and the deterministic match score. This is the development adapter and what the emulators use.
-- `AI_PROVIDER=vertex`: Gemini on Vertex AI, called with the Cloud Functions service account (no API key). Region `AI_LOCATION` (default `europe-west1`), model `AI_MODEL` (default `gemini-2.5-flash`; confirm the current model name before enabling).
+- `AI_PROVIDER=vertex`: Gemini on Vertex AI, called with the Cloud Functions service account (no API key). `AI_LOCATION` may be a region, the `eu`/`us` multi-region or `global`; `AI_MODEL` defaults to `gemini-3.5-flash`. Checked on 2026-12-03: `gemini-3.5-flash` answers on `eu` and `global` but not on `europe-west1`; `gemini-2.5-flash` is retired.
 
 If the provider fails (disabled, HTTP error, timeout, invalid response), the server falls back to rules and records `fallbackReason`.
 
