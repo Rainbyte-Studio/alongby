@@ -19,6 +19,7 @@ import {
 import { generateContract, signContract } from './workflows/contracts';
 import { submitQuote } from './workflows/quotes';
 import { reviewBrief, suggestCandidates } from './workflows/aiAssist';
+import { closeAccount } from './workflows/account';
 
 type Handler<T> = (caller: Caller, data: any) => Promise<T>;
 
@@ -44,6 +45,7 @@ export const signContractFn = callable('signContract', signContract);
 export const submitQuoteFn = callable('submitQuote', submitQuote);
 export const reviewBriefFn = callable('reviewBrief', reviewBrief);
 export const suggestCandidatesFn = callable('suggestCandidates', suggestCandidates);
+export const closeAccountFn = callable('closeAccount', closeAccount);
 
 export const acceptProposalFn = callable('acceptProposal', async (caller, data) => {
   const result = await acceptProposal(caller, data);

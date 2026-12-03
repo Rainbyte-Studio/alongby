@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { profileService } from '../../services/profileService';
+import { CloseAccountSection } from '../../components/account/CloseAccountSection';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -381,6 +382,7 @@ export const ClientProfilePage: React.FC = () => {
             </div>
           </div>
         </form>
+        <CloseAccountSection />
       </div>
 
       <DiscardChangesModal
