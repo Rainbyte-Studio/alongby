@@ -62,7 +62,7 @@ export const faqItems: { q: string; a: string }[] = [
   },
   {
     q: 'Who can see my brief?',
-    a: 'The Alongby team reviews it, and only professionals invited to quote can see it. Briefs are never published in a public feed.',
+    a: 'Only Alongby administrators and the professionals invited to quote can see it. Briefs are never published in a public feed. To check briefs and suggest suitable professionals, Alongby may send the project scope you write, without the name, business name or contact fields, to an AI model hosted on Google Cloud. Please keep personal details out of the description.',
   },
   {
     q: 'Do I have to choose someone?',

@@ -3,6 +3,7 @@ import { functions } from './firebase';
 import type { Contract, ProfessionalSelection, Proposal, ProposalChangeRequest, Quote } from '../types';
 import type { CustomSplit, ProposalRevisionInput } from '../domain/proposalBuilder';
 import type { SubmitQuoteInput } from '../domain/quoteRules';
+import type { BriefReviewResult, MatchSuggestionResult } from '../domain/aiAssist';
 
 /**
  * Typed clients for the trusted Cloud Functions workflows (functions/src).
@@ -15,6 +16,12 @@ async function call<T>(name: string, data: unknown): Promise<T> {
 }
 
 export const serverWorkflows = {
+  reviewBrief: (projectId: string) =>
+    call<BriefReviewResult & { reviewId: string; fallbackReason?: string }>('reviewBrief', { projectId }),
+
+  suggestCandidates: (projectId: string) =>
+    call<MatchSuggestionResult & { suggestionId: string; fallbackReason?: string }>('suggestCandidates', { projectId }),
+
   selectProfessional: (projectId: string, professionalId: string) =>
     call<ProfessionalSelection>('selectProfessional', { projectId, professionalId }),
 

@@ -13,6 +13,7 @@ import { StepTimeline } from '../../components/brief/StepTimeline';
 import { StepBudget } from '../../components/brief/StepBudget';
 import { StepAdditional } from '../../components/brief/StepAdditional';
 import { StepReview } from '../../components/brief/StepReview';
+import { serverWorkflows } from '../../services/serverWorkflows';
 import { Button } from '../../components/ui/Button';
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner';
 import { ArrowLeft, ArrowRight, Save, AlertCircle } from 'lucide-react';
@@ -488,6 +489,13 @@ export const ProjectCreationPage: React.FC = () => {
     return 'We were unable to submit your project brief at this time. Please try again.';
   };
 
+  // Optional AI brief check: save the latest draft, then ask the server to review it.
+  const handleCheckBrief = async () => {
+    if (!projectId) throw new Error('The draft is not ready yet.');
+    await executeAuthoritativeSave(latestBriefRef.current, 9, latestCompletedStepsRef.current);
+    return serverWorkflows.reviewBrief(projectId);
+  };
+
   // Submit project handler
   const handleSubmitProject = async () => {
     if (!projectId || !userProfile?.id || isSubmitting || isSubmittingRef.current || isSavingAndExiting) return;
@@ -617,6 +625,7 @@ export const ProjectCreationPage: React.FC = () => {
               onSubmit={handleSubmitProject}
               isSubmitting={isSubmitting}
               validationErrors={validationErrors}
+              onCheckBrief={handleCheckBrief}
             />
           )}
 

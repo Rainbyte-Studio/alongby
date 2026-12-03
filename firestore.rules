@@ -239,6 +239,18 @@ service cloud.firestore {
         );
       }
 
+      // AI brief checks — written only by Cloud Functions; readable by the owner.
+      match /aiBriefReviews/{reviewId} {
+        allow read: if isAdmin() || isProjectClient(projectId);
+        allow write: if false;
+      }
+
+      // AI candidate suggestions — written only by Cloud Functions; admin only.
+      match /aiMatchSuggestions/{suggestionId} {
+        allow read: if isAdmin();
+        allow write: if false;
+      }
+
       // Confidential match candidates and internal scores.
       match /matches/{matchId} {
         allow read: if isAdmin();
