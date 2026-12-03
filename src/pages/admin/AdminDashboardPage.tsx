@@ -20,6 +20,8 @@ import {
   TableEmptyState,
 } from '../../components/ui/Table';
 import { profileService } from '../../services/profileService';
+import { AccessRequestsPanel } from '../../components/admin/AccessRequestsPanel';
+import { signupService } from '../../services/signupService';
 import { auditService } from '../../services/auditService';
 import { projectService } from '../../services/projectService';
 import { taxonomyService } from '../../services/taxonomyService';
@@ -39,7 +41,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
-type AdminTabId = 'projects' | 'professionals' | 'audit';
+type AdminTabId = 'projects' | 'professionals' | 'access' | 'audit';
 
 export const AdminDashboardPage: React.FC = () => {
   const { currentUser, refreshData } = useAuth();
@@ -50,6 +52,14 @@ export const AdminDashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [pendingAccessCount, setPendingAccessCount] = useState<number | undefined>(undefined);
+
+  useEffect(() => {
+    signupService
+      .listPendingAccounts()
+      .then((list) => setPendingAccessCount(list.length))
+      .catch(() => setPendingAccessCount(undefined));
+  }, []);
   const [feedbackMsg, setFeedbackMsg] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -470,6 +480,7 @@ export const AdminDashboardPage: React.FC = () => {
               label: 'Practitioner Registry',
               badge: professionals.length,
             },
+            { id: 'access', label: 'Beta Access', badge: pendingAccessCount },
             { id: 'audit', label: 'Governance & Access' },
           ]}
         />
@@ -823,6 +834,10 @@ export const AdminDashboardPage: React.FC = () => {
         )}
 
         {/* GOVERNANCE & ACCESS TAB */}
+        {activeTab === 'access' && (
+          <AccessRequestsPanel onPendingCountChange={setPendingAccessCount} />
+        )}
+
         {activeTab === 'audit' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card className="p-6 sm:p-7 space-y-4">

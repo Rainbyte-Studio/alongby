@@ -10,6 +10,10 @@ rules_version = '2';
 //   There is no email-based exception.
 // - Participants may only perform the specific state transitions the app needs, with
 //   field allowlists. Agreed commercial terms and signed contract content are immutable.
+// - Private beta: new accounts start with accountStatus 'pending' (waitlist) unless the
+//   admin-controlled signup mode (platformSettings/signup) is 'open'. Until an admin
+//   approves them, pending accounts can read and edit only their own user record and
+//   onboarding profile; every other rule requires an active account.
 // - Selection, proposals, contracts, signatures and quote submission run only in
 //   trusted server code (Cloud Functions, see functions/), which uses the Admin SDK
 //   and is not subject to these rules. Clients cannot write those documents.
@@ -20,7 +24,9 @@ service cloud.firestore {
     // ---------------------------------------------------------------------
     // Generic helpers
     // ---------------------------------------------------------------------
-    function isAuthenticated() {
+    // Signed in, whatever the account status (used only for a user's own record
+    // and onboarding profile).
+    function isSignedIn() {
       return request.auth != null;
     }
 
@@ -28,12 +34,38 @@ service cloud.firestore {
       return request.auth.uid;
     }
 
+    function isSelf(userId) {
+      return isSignedIn() && uid() == userId;
+    }
+
+    function userPath() {
+      return /databases/$(database)/documents/users/$(uid());
+    }
+
+    // Approved (active) account. Pending, suspended and disabled accounts fail.
+    // Legacy records without accountStatus predate the waitlist and count as active;
+    // new records always carry it (see the users create/update rules).
+    function hasActiveAccount() {
+      return exists(userPath()) && get(userPath()).data.get('accountStatus', 'active') == 'active';
+    }
+
+    // Signed in with an active account, or an administrator.
+    function isAuthenticated() {
+      return isSignedIn() && (hasActiveAccount() || isAdmin());
+    }
+
     function isOwner(userId) {
       return isAuthenticated() && uid() == userId;
     }
 
+    // 'waitlist' (default), 'open' or 'closed'. Set by administrators only.
+    function signupMode() {
+      let settings = /databases/$(database)/documents/platformSettings/signup;
+      return exists(settings) ? get(settings).data.get('mode', 'waitlist') : 'waitlist';
+    }
+
     function isAdmin() {
-      return isAuthenticated() && (
+      return isSignedIn() && (
         request.auth.token.admin == true ||
         (exists(/databases/$(database)/documents/users/$(uid())) &&
          get(/databases/$(database)/documents/users/$(uid())).data.role == 'admin')
@@ -108,15 +140,18 @@ service cloud.firestore {
     // Users
     // ---------------------------------------------------------------------
     match /users/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
+      allow read: if isSelf(userId) || isAdmin();
 
-      // Self-registration: only client or professional, never admin.
-      allow create: if (isOwner(userId) &&
+      // Self-registration: only client or professional, never admin. New accounts join
+      // the waitlist ('pending') unless sign-ups are 'open'; none while 'closed'.
+      allow create: if (isSelf(userId) &&
         request.resource.data.role in ['client', 'professional'] &&
-        request.resource.data.accountStatus in ['active', 'pending']) || isAdmin();
+        signupMode() != 'closed' &&
+        (request.resource.data.accountStatus == 'pending' ||
+         (signupMode() == 'open' && request.resource.data.accountStatus == 'active'))) || isAdmin();
 
-      // Owners cannot change their role or account status.
-      allow update: if (isOwner(userId) &&
+      // Owners cannot change their role or account status (approval is admin-only).
+      allow update: if (isSelf(userId) &&
         request.resource.data.role == resource.data.role &&
         request.resource.data.accountStatus == resource.data.accountStatus) || isAdmin();
 
@@ -127,9 +162,10 @@ service cloud.firestore {
     // Client profiles (billing, tax and address details) — owner and admin only
     // ---------------------------------------------------------------------
     match /clientProfiles/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
-      allow create: if isOwner(userId) || isAdmin();
-      allow update: if (isOwner(userId) &&
+      // Pending (waitlisted) accounts may complete onboarding.
+      allow read: if isSelf(userId) || isAdmin();
+      allow create: if isSelf(userId) || isAdmin();
+      allow update: if (isSelf(userId) &&
         (!('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId) &&
         (!('createdAt' in request.resource.data) || request.resource.data.createdAt == resource.data.createdAt)) || isAdmin();
       allow delete: if isAdmin();
@@ -140,14 +176,14 @@ service cloud.firestore {
     // ---------------------------------------------------------------------
     match /professionalProfiles/{userId} {
       // Owner, admin, or any signed-in user for verified profiles (shown on shortlists).
-      allow read: if isOwner(userId) || isAdmin() ||
+      allow read: if isSelf(userId) || isAdmin() ||
         (isAuthenticated() && resource.data.verificationStatus == 'verified');
 
-      allow create: if (isOwner(userId) &&
+      allow create: if (isSelf(userId) &&
         request.resource.data.verificationStatus in ['draft', 'submitted']) || isAdmin();
 
       // Owners cannot self-verify or edit curation and rating fields.
-      allow update: if (isOwner(userId) &&
+      allow update: if (isSelf(userId) &&
         !changedKeys().hasAny(['userId', 'createdAt', 'completedProjectCount', 'averageRating']) &&
         (!('verificationStatus' in changedKeys()) ||
           (resource.data.get('verificationStatus', 'draft') in ['draft', 'rejected'] &&
@@ -160,9 +196,20 @@ service cloud.firestore {
     // Professional availability
     // ---------------------------------------------------------------------
     match /availability/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
-      allow create, update: if isOwner(userId) || isAdmin();
+      allow read: if isSelf(userId) || isAdmin();
+      allow create, update: if isSelf(userId) || isAdmin();
       allow delete: if isAdmin();
+    }
+
+    // ---------------------------------------------------------------------
+    // Platform settings — readable by anyone (the sign-up form needs the mode),
+    // writable by administrators only.
+    // ---------------------------------------------------------------------
+    match /platformSettings/signup {
+      allow read: if true;
+      allow write: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['mode', 'updatedAt', 'updatedBy']) &&
+        request.resource.data.mode in ['waitlist', 'open', 'closed'];
     }
 
     // ---------------------------------------------------------------------
@@ -170,7 +217,8 @@ service cloud.firestore {
     // ---------------------------------------------------------------------
     match /auditEvents/{eventId} {
       allow read: if isAdmin();
-      allow create: if isAuthenticated() && request.resource.data.actorId == uid();
+      // Pending accounts log their own onboarding events too.
+      allow create: if isSignedIn() && request.resource.data.actorId == uid();
       allow update, delete: if false;
     }
 

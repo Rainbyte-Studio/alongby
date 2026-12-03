@@ -362,7 +362,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
               )}
 
               {/* Notifications (all viewports); navigation lives in the drawer on compact screens. */}
-              <NotificationBell />
+              {(userProfile.accountStatus === 'active' || userProfile.role === 'admin') && <NotificationBell />}
 
               {/* Desktop User Display */}
               <div className="hidden 2xl:flex flex-col items-end text-right pl-1">

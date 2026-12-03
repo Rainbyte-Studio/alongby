@@ -8,7 +8,7 @@
 import { CallableRequest, HttpsError, onCall } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { REGION } from './lib/firebase';
-import { Caller, requireCaller } from './lib/context';
+import { Caller, RequireCallerOptions, requireCaller } from './lib/context';
 import { selectProfessional } from './workflows/selection';
 import {
   acceptProposal,
@@ -23,9 +23,9 @@ import { closeAccount } from './workflows/account';
 
 type Handler<T> = (caller: Caller, data: any) => Promise<T>;
 
-function callable<T>(name: string, handler: Handler<T>) {
+function callable<T>(name: string, handler: Handler<T>, options: RequireCallerOptions = {}) {
   return onCall({ region: REGION, cors: true, maxInstances: 10 }, async (request: CallableRequest<unknown>) => {
-    const caller = await requireCaller(request);
+    const caller = await requireCaller(request, options);
     try {
       return await handler(caller, request.data);
     } catch (err) {
@@ -45,7 +45,8 @@ export const signContractFn = callable('signContract', signContract);
 export const submitQuoteFn = callable('submitQuote', submitQuote);
 export const reviewBriefFn = callable('reviewBrief', reviewBrief);
 export const suggestCandidatesFn = callable('suggestCandidates', suggestCandidates);
-export const closeAccountFn = callable('closeAccount', closeAccount);
+// Waitlisted (pending) users can still close their account.
+export const closeAccountFn = callable('closeAccount', closeAccount, { allowPendingAccount: true });
 
 export const acceptProposalFn = callable('acceptProposal', async (caller, data) => {
   const result = await acceptProposal(caller, data);

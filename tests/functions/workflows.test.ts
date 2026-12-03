@@ -467,3 +467,34 @@ describe('closeAccount', () => {
     await expect(getAdminAuth(adminApp).getUser(LEAVER.uid)).rejects.toMatchObject({ code: 'auth/user-not-found' });
   });
 });
+
+describe('private beta waitlist', () => {
+  const WAITING = { uid: 'u_waiting', email: 'waiting@test.alongby' };
+  const SUSPENDED = { uid: 'u_suspended', email: 'suspended@test.alongby' };
+
+  beforeAll(async () => {
+    const adminAuth = getAdminAuth(adminApp);
+    for (const [u, accountStatus] of [[WAITING, 'pending'], [SUSPENDED, 'suspended']] as const) {
+      await adminAuth.createUser({ uid: u.uid, email: u.email, password: PASSWORD });
+      await adminDb.doc(`users/${u.uid}`).set({ id: u.uid, email: u.email, role: 'client', accountStatus });
+    }
+    await adminDb.doc('projects/p_waiting').set({ id: 'p_waiting', clientId: WAITING.uid, status: 'draft', title: 'Waiting' });
+  });
+
+  it('refuses workflows for accounts awaiting approval', async () => {
+    await as(WAITING);
+    await expectCallError(call('reviewBrief', { projectId: 'p_waiting' }), 'permission-denied');
+  });
+
+  it('refuses workflows for suspended accounts', async () => {
+    await as(SUSPENDED);
+    await expectCallError(call('reviewBrief', { projectId: 'p_waiting' }), 'permission-denied');
+  });
+
+  it('still lets a waitlisted user close their account', async () => {
+    await as(WAITING);
+    const result = await call('closeAccount', { confirmation: 'DELETE' });
+    expect(result).toMatchObject({ closed: true });
+    expect((await adminDb.doc(`users/${WAITING.uid}`).get()).exists).toBe(false);
+  });
+});
