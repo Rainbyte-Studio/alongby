@@ -314,6 +314,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             ? 'Sign In'
             : `Continue as ${selectedRole === 'client' ? 'Client' : 'Professional'}`}
         </Button>
+        {mode === 'signup' && (
+          <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)] text-center">
+            By creating an account you agree to the{' '}
+            <a href="/terms" target="_blank" rel="noopener" className="underline underline-offset-2">Terms of Service</a>{' '}
+            and confirm you have read the{' '}
+            <a href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-2">Privacy Policy</a>.
+          </p>
+        )}
       </form>
 
       {/* Evaluation account prefill — development builds only (Firebase emulators). */}

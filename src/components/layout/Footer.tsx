@@ -1,3 +1,4 @@
+import { OPERATOR } from '../../content/legal';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { AlongbyWordmark } from '../brand/AlongbyWordmark';
@@ -174,6 +175,12 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
         {/* Bottom Editorial Colophon */}
         <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[var(--color-text-muted)] tabular-nums">
           <p>© {new Date().getFullYear()} Alongby. All rights reserved.</p>
+          <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-1">
+            <Link to="/terms" className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">Terms</Link>
+            <Link to="/privacy" className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">Privacy</Link>
+            <Link to="/cookies" className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">Cookies</Link>
+            {OPERATOR.email && <a href={`mailto:${OPERATOR.email}`} className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">{OPERATOR.email}</a>}
+          </nav>
           <p>Built in Athens, Greece</p>
         </div>
       </div>

@@ -10,6 +10,7 @@ import { RoleGuard } from './components/auth/RoleGuard';
 
 import { LandingPage } from './pages/LandingPage';
 import { ContentPage } from './pages/ContentPage';
+import { LegalPage } from './pages/LegalPage';
 import { ClientOnboardingPage } from './pages/onboarding/ClientOnboardingPage';
 import { ProfessionalOnboardingPage } from './pages/onboarding/ProfessionalOnboardingPage';
 import { ClientDashboardPage } from './pages/client/ClientDashboardPage';
@@ -61,6 +62,9 @@ function AppContent() {
           <Route path="/for-clients" element={<ContentPage kind="clients" onOpenAuth={handleOpenAuth} />} />
           <Route path="/for-professionals" element={<ContentPage kind="professionals" onOpenAuth={handleOpenAuth} />} />
           <Route path="/about" element={<ContentPage kind="about" onOpenAuth={handleOpenAuth} />} />
+          <Route path="/terms" element={<LegalPage doc="terms" />} />
+          <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+          <Route path="/cookies" element={<LegalPage doc="cookies" />} />
 
           {/* Onboarding Routes */}
           <Route
