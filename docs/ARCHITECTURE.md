@@ -8,6 +8,7 @@
 > - **Shared business rules** in `src/domain/`: `commercialPolicy`, `proposalBuilder`, `quoteRules`, `aiAssist`, `accountClosure`.
 > - **Public site:** product demos (`src/components/demos`); legal pages `/terms`, `/privacy`, `/cookies` (`src/content/legal.ts`).
 > - **Firestore:** the named database is the **Enterprise** edition. Do not deploy index overrides.
+> - **Domain:** the app is served at **https://alongby.com** (primary). It is published from Google AI Studio, which also serves it at `alongby.ai.studio`.
 > - **Tests:** `tests/domain`, `tests/rules`, `tests/functions`, all run in CI.
 
 This document records the architectural foundation established in **Phase 1** for Alongby, a curated managed marketplace connecting clients with carefully vetted digital and creative professionals.
