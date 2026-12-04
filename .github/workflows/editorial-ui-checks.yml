@@ -13,6 +13,22 @@ permissions:
   contents: read
 
 jobs:
+  version:
+    name: Version and changelog
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check version bump and changelog entry
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: node scripts/checkVersion.mjs
+
   verify:
     name: Typecheck and build
     runs-on: ubuntu-latest

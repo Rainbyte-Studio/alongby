@@ -1,4 +1,5 @@
 import { OPERATOR, operatorLine } from '../../content/legal';
+import { versionDetails, versionLabel } from '../../config/version';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { AlongbyWordmark } from '../brand/AlongbyWordmark';
@@ -182,7 +183,10 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
             <a href={`mailto:${OPERATOR.email}`} className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">{OPERATOR.email}</a>
             <a href={`mailto:${OPERATOR.supportEmail}`} className="hover:text-[var(--color-text-primary)] hover:underline underline-offset-4">Support: {OPERATOR.supportEmail}</a>
           </nav>
-          <p>Built in Athens, Greece</p>
+          <p>
+            Built in Athens, Greece ·{' '}
+            <span title={versionDetails()} data-testid="app-version">{versionLabel()}</span>
+          </p>
         </div>
         <div className="pt-3 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
           <p>{operatorLine()} · {OPERATOR.address}</p>
