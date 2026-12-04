@@ -45,6 +45,14 @@ async function buildPartySnapshots(
     userEmail(tx, proposal.clientId),
     userEmail(tx, proposal.professionalId),
   ]);
+  // A contract must carry each party's real account email. Never invent one:
+  // alongby.com is a live domain, so a made-up address could reach a stranger.
+  if (!clientEmail || !professionalEmail) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Both parties need an email address on their account before the contract can be generated.'
+    );
+  }
   const cp = clientProfile.exists ? clientProfile.data() || {} : {};
   const pp = professionalProfile.exists ? professionalProfile.data() || {} : {};
 
@@ -53,7 +61,7 @@ async function buildPartySnapshots(
       userId: proposal.clientId,
       fullName: cp.fullName || proposal.clientAcceptance?.acceptedByName || project.clientName || 'Authorized Client',
       companyName: cp.companyName || project.clientCompanyName || undefined,
-      email: clientEmail || `${proposal.clientId}@client.alongby.com`,
+      email: clientEmail,
       country: cp.country || 'European Union / International',
       role: 'client',
     },
@@ -61,7 +69,7 @@ async function buildPartySnapshots(
       userId: proposal.professionalId,
       fullName: pp.displayName || proposal.professionalAcceptance?.acceptedByName || 'Verified Specialist Partner',
       companyName: pp.professionalTitle || undefined,
-      email: professionalEmail || `${proposal.professionalId}@pro.alongby.com`,
+      email: professionalEmail,
       country: pp.country || 'European Union / International',
       role: 'professional',
     },

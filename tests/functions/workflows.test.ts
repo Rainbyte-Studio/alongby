@@ -279,6 +279,29 @@ describe('proposal workflow', () => {
     const again = await call('generateContract', { proposalId: `prop_${P}_v2` });
     expect(again.id).toBe(`cont_${P}_v1`);
   });
+
+  it('refuses to generate a contract when a party has no account email', async () => {
+    const NP = `${P}_noemail`;
+    const proposal = (await adminDb.doc(`proposals/prop_${P}_v2`).get()).data()!;
+    const project = (await adminDb.doc(`projects/${P}`).get()).data()!;
+    await adminDb.doc('users/pro_noemail').set({ role: 'professional', accountStatus: 'active' });
+    await adminDb.doc(`projects/${NP}`).set({
+      ...project,
+      status: 'proposal_accepted',
+      selectedProfessionalId: 'pro_noemail',
+      currentProposalId: `prop_${NP}_v1`,
+      currentContractId: null,
+    });
+    await adminDb.doc(`proposals/prop_${NP}_v1`).set({
+      ...proposal,
+      id: `prop_${NP}_v1`,
+      projectId: NP,
+      professionalId: 'pro_noemail',
+    });
+    await as(USERS.client);
+    await expectCallError(call('generateContract', { proposalId: `prop_${NP}_v1` }), 'failed-precondition');
+    expect((await adminDb.doc(`contracts/cont_${NP}_v1`).get()).exists).toBe(false);
+  });
 });
 
 describe('contract signatures', () => {
