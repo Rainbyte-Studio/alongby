@@ -2,6 +2,7 @@ import type { Transaction } from 'firebase-admin/firestore';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from './firebase';
 import type { NotificationType, UserRole } from '../../../src/types';
+import { APP_VERSION } from '../../../src/config/version';
 
 /**
  * Append-only records written inside the same transaction as the state change,
@@ -84,6 +85,7 @@ export function audit(
     targetType: params.targetType,
     targetId: params.targetId,
     metadata: { ...(params.metadata || {}), source: 'server' },
+    appVersion: APP_VERSION,
     timestamp: params.nowIso,
     timestampServer: FieldValue.serverTimestamp(),
   });
