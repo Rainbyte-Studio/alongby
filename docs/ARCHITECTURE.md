@@ -1,5 +1,16 @@
 # Alongby — Architecture & Technical Specification
 
+> **Current state (2026-12-03, `main` after PR #19).** Sections below record the Phase 1 foundation and are partly historical. What changed since:
+>
+> - **Server workflows:** 11 Cloud Functions callables in `functions/` (Node.js 22, `us-west1`). Selection, proposals, contracts, signatures, quotes, AI brief check, AI candidate suggestions and account closure. See [SERVER_WORKFLOWS.md](SERVER_WORKFLOWS.md).
+> - **AI assistance:** Vertex AI `gemini-3.5-flash` (EU), with human approval of every invitation. See [AI_ASSIST.md](AI_ASSIST.md).
+> - **Private beta:** new accounts are `pending` until an admin approves them. The rules and `requireCaller` enforce this. See [PRIVATE_BETA.md](PRIVATE_BETA.md).
+> - **Shared business rules** in `src/domain/`: `commercialPolicy`, `proposalBuilder`, `quoteRules`, `aiAssist`, `accountClosure`.
+> - **Public site:** product demos (`src/components/demos`); legal pages `/terms`, `/privacy`, `/cookies` (`src/content/legal.ts`).
+> - **Firestore:** the named database is the **Enterprise** edition. Do not deploy index overrides.
+> - **Domain:** the app is served at **https://alongby.com** (primary). It is published from Google AI Studio, which also serves it at `alongby.ai.studio`.
+> - **Tests:** `tests/domain`, `tests/rules`, `tests/functions`, all run in CI.
+
 This document records the architectural foundation established in **Phase 1** for Alongby, a curated managed marketplace connecting clients with carefully vetted digital and creative professionals.
 
 ---

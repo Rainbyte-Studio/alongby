@@ -11,7 +11,7 @@ Alongby is in private beta. New accounts join a waitlist and get access when an 
 | Live sign-up form | Observed 2026-12-03: "Private beta" and "Join the waitlist as Client" |
 | Server-side enforcement in production | Not independently verified (check the deployed rules in Firebase Console or with a test sign-up) |
 
-Related surface: the Alongby page on rainbyte.studio links "Join the waitlist" to https://alongby.com and explains the private beta (rainbyte-studio PRs #6 and #8). Beta sign-ups are product users, not Rainbyte CRM leads.
+Related surface: the Alongby page on rainbyte.studio links "Join the waitlist" to https://alongby.com (the primary domain of the app) and explains the private beta (rainbyte-studio PRs #6 and #8). Beta sign-ups are product users, not Rainbyte CRM leads.
 
 Open items: approved users are not emailed automatically.
 
