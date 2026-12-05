@@ -6,6 +6,11 @@ Every change merged to `main` gets a new version and a section here (CI enforces
 
 Entries up to 0.9.3 were reconstructed on 2026-12-04 from the merged pull requests. Each entry says what was deployed and when.
 
+## [0.10.1] - 2026-12-05
+
+### Added
+- Favicon (`favicon.ico`, theme-aware `favicon.svg`), Apple touch icon, PWA icons (192, 512, maskable) and `site.webmanifest`, using the new monochrome Lobster "a" icon. Linked from `index.html`.
+
 ## [0.10.0] - 2026-12-04
 
 ### Added
